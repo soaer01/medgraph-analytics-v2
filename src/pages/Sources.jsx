@@ -242,7 +242,13 @@ function FromFile({ onParcel, onError }) {
         }}
       >
         <p style={{ margin: '0 0 10px', color: 'var(--muted)' }}>Drop a CSV or TSV here, or</p>
-        <button className="btn" onClick={() => picker.current.click()}>Choose a file</button>
+        <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+          <button className="btn" onClick={() => picker.current.click()}>Choose a file</button>
+          <button className="btn quiet" onClick={async () => {
+            const res = await fetch(`${import.meta.env.BASE_URL}samples/relationships.csv`);
+            read(new File([await res.blob()], 'relationships.csv'));
+          }}>Try the sample</button>
+        </div>
         <input ref={picker} type="file" accept=".csv,.tsv,.txt" hidden
           onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
       </div>

@@ -8,6 +8,27 @@ Rank new uses for existing drugs across a biomedical knowledge graph, and ask qu
 
 ---
 
+## A tour
+
+[**Watch the walkthrough**](public/walkthrough.mp4) — about a minute, covering each task with the sample data: reading a candidate, ranking by disease, exploring the graph in three dimensions, adding entities from Open Targets and from a CSV, and adding your own documents.
+
+It is built from the running app rather than shot by hand, so it can be rebuilt whenever the interface changes:
+
+```bash
+npm run dev                             # in one terminal
+node build/capture_walkthrough.mjs      # drives the app, saves a frame per step
+python build/make_walkthrough_video.py  # composes and encodes public/walkthrough.mp4
+```
+
+## Samples to try
+
+Two files ship with the app, and each has a button next to the thing it is for, so none of the flows need you to find data first.
+
+| File | Where | What it shows |
+|---|---|---|
+| `public/samples/relationships.csv` | Add to the graph | Twelve relationships across all four types, some landing on entities the graph already has |
+| `public/samples/reading-note.md` | Documents | A short note on repurposing metformin, enough to ask questions against |
+
 ## What it does
 
 | Page | What you get |

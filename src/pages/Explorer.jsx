@@ -1,17 +1,35 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { graph, nodeById, egoGraph, egoLinks, neighbours, metaedgeLabel, rankPairs, KIND, KIND_NAME } from '../lib/graph.js';
 import { Card, NodeLink, KindTag, Empty, Loading, Score } from '../components/ui.jsx';
+import { KindMark } from '../components/symbols.jsx';
 import Search from '../components/Search.jsx';
 import NetworkView from '../components/NetworkView.jsx';
 import Network3D from '../components/Network3D.jsx';
 import { int, sci, fixed } from '../lib/format.js';
 
+const DEFAULT_ID = 'Disease::DOID:10652';   // Alzheimer's disease
+
+const STARTING_POINTS = [
+  { id: 'Disease::DOID:10652', name: "Alzheimer's disease", kind: 'Disease', why: 'The usual starting point for repurposing work.' },
+  { id: 'Disease::DOID:1612', name: 'breast cancer', kind: 'Disease', why: 'The most connected disease here, at 1,086 edges.' },
+  { id: 'Disease::DOID:7148', name: 'rheumatoid arthritis', kind: 'Disease', why: 'Autoimmune, and well covered by existing drugs.' },
+  { id: 'Disease::DOID:14330', name: "Parkinson's disease", kind: 'Disease', why: 'Few treatments, so the shortlist is worth reading.' },
+  { id: 'Compound::DB00997', name: 'Doxorubicin', kind: 'Compound', why: 'A chemotherapy drug that reaches 553 other entities.' },
+  { id: 'Compound::DB00331', name: 'Metformin', kind: 'Compound', why: 'Often raised as a repurposing candidate itself.' },
+  { id: 'Compound::DB01234', name: 'Dexamethasone', kind: 'Compound', why: 'A steroid used across many conditions.' },
+  { id: 'Gene::7157', name: 'TP53', kind: 'Gene', why: 'The most connected gene in the graph.' },
+  { id: 'Gene::348', name: 'APOE', kind: 'Gene', why: "The strongest genetic link to Alzheimer's." },
+  { id: 'Gene::1956', name: 'EGFR', kind: 'Gene', why: 'A drug target in several cancers.' },
+];
+
 export default function Explorer() {
   const g = graph();
   const { id } = useParams();
   const navigate = useNavigate();
-  const node = id ? nodeById(decodeURIComponent(id)) : null;
+  // No entity asked for: open one rather than showing an empty search box.
+  const node = nodeById(decodeURIComponent(id ?? DEFAULT_ID));
+  const landing = !id;
   const [ego, setEgo] = useState(null);
   const [edges, setEdges] = useState(null);
   const [size, setSize] = useState(35);
@@ -42,16 +60,15 @@ export default function Explorer() {
 
   if (!node) {
     return (
-      <>
+      <div className="page-enter">
         <div className="page-head">
           <h1>Graph explorer</h1>
           <p>Open any of the {int(g.meta.nodes)} entities to see what it connects to.</p>
         </div>
         <Card title="Find an entity">
           <Search autoFocus />
-          <p className="note" style={{ marginTop: 12 }}>Press <code>/</code> anywhere to jump to search. Try Cocaine, Alzheimer's disease, or TP53.</p>
         </Card>
-      </>
+      </div>
     );
   }
 
@@ -61,6 +78,7 @@ export default function Explorer() {
     <div className="page-enter">
       <div className="page-head spread">
         <div>
+          {landing && <p className="eyebrow">Showing one entity to start with</p>}
           <h1>{node.name}</h1>
           <p className="row" style={{ gap: 10 }}>
             <KindTag kind={node.kind} />
@@ -71,6 +89,8 @@ export default function Explorer() {
         </div>
         <div style={{ width: 290, flex: 'none' }}><Search /></div>
       </div>
+
+      {landing && <StartingPoints />}
 
       <div className="split">
         <Card
@@ -173,6 +193,39 @@ export default function Explorer() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A short, reasoned list beats telling someone to search 22,634 entities. */
+function StartingPoints() {
+  const byKind = STARTING_POINTS.reduce((acc, p) => {
+    (acc[p.kind] ??= []).push(p);
+    return acc;
+  }, {});
+  return (
+    <Card
+      title="Or start somewhere else"
+      note="A few entities worth opening, and why"
+      style={{ marginBottom: 'var(--gap)' }}
+    >
+      <div className="starts">
+        {Object.entries(byKind).map(([kind, items]) => (
+          <div key={kind}>
+            <h3 className="row" style={{ gap: 7, marginBottom: 8 }}>
+              <KindMark kind={kind} size={15} />{kind}s
+            </h3>
+            <ul>
+              {items.map((p) => (
+                <li key={p.id}>
+                  <Link to={`/explorer/${encodeURIComponent(p.id)}`}>{p.name}</Link>
+                  <span>{p.why}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 

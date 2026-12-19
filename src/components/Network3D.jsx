@@ -17,9 +17,12 @@ const CAMERA = 900;   // distance from the eye to the origin, in the same units 
 export default function Network3D({ data, centre, height = 420, onSelect }) {
   const canvas = useRef(null);
   const wrap = useRef(null);
-  const [hover, setHover] = useState(null);
+  const [hover, setHoverState] = useState(null);
+  const hoverRef = useRef(null);
+  const focusRef = useRef(false);
+  const setHover = (i) => { hoverRef.current = i; setHoverState(i); };
   const view = useRef({ yaw: 0.5, pitch: -0.25, dragging: false, last: null, zoom: 1, born: 0 });
-  const [focused, setFocused] = useState(false);
+
   const [tip, setTip] = useState(null);
 
   const layout = useMemo(() => build(data, centre), [data, centre]);
@@ -52,6 +55,7 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
       const v = view.current;
       // The drift is there for parallax, so it stops whenever someone is
       // reading a label or turning the view themselves.
+      const hover = hoverRef.current;
       if (!v.dragging && hover == null && !still) v.yaw += 0.0022;
 
       // One reveal on arrival: the layout opens out from the centre.
@@ -132,7 +136,7 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
           ctx.fillText(label, p.sx, p.sy - r - 5);
         }
       }
-      if (focused) {
+      if (focusRef.current) {
         ctx.globalAlpha = 1;
         ctx.strokeStyle = 'var(--primary)';
         ctx.strokeStyle = '#0B5563';
@@ -145,7 +149,7 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
     };
     raf = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [layout, centre, height, hover, focused]);
+  }, [layout, centre, height]);
 
   const atPointer = (e) => {
     const box = canvas.current.getBoundingClientRect();
@@ -168,8 +172,8 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
         tabIndex={0}
         role="application"
         aria-label={`Neighbourhood of ${data.nodes.find((n) => n.index === centre)?.name ?? 'the selected entity'} in three dimensions, ${data.nodes.length} entities. Arrow keys turn it, plus and minus zoom.`}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={() => { focusRef.current = true; }}
+        onBlur={() => { focusRef.current = false; }}
         onKeyDown={(e) => {
           const v = view.current;
           const step = e.shiftKey ? 0.28 : 0.1;

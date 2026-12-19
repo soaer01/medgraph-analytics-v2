@@ -1,0 +1,13 @@
+from,relationship,to,score
+Metformin,treats,Alzheimer's disease,0.64
+Metformin,binds,PRKAA1,0.90
+Minocycline,treats,Parkinson's disease,0.41
+Minocycline,binds,MMP9,0.77
+Baricitinib,treats,rheumatoid arthritis,0.95
+Baricitinib,binds,JAK1,0.98
+Baricitinib,binds,JAK2,0.97
+APOE,interacts,APP,0.92
+APOE,interacts,CLU,0.88
+TREM2,associates,Alzheimer's disease,0.81
+TREM2,interacts,TYROBP,0.99
+Dexamethasone,downregulates,IL6,0.86

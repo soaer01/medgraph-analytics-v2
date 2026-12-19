@@ -87,7 +87,21 @@ export default function Guide() {
         </p>
       </div>
 
-      <div className="grid" style={{ gap: 12 }}>
+      <Card title="Watch it first, if you prefer" note="About a minute, covering every task with the sample data">
+        <video
+          controls preload="metadata"
+          style={{
+            width: '100%', aspectRatio: '16 / 9', display: 'block',
+            borderRadius: 'var(--radius)', border: '1px solid var(--rule)', background: 'var(--ink)',
+          }}
+          src={`${import.meta.env.BASE_URL}walkthrough.mp4`}
+        />
+        <p className="note" style={{ marginTop: 12 }}>
+          Every flow below has a sample to try, so nothing needs you to find data first.
+        </p>
+      </Card>
+
+      <div className="grid" style={{ gap: 12, marginTop: 'var(--gap)' }}>
         {TASKS.map((task) => (
           <article className="task" key={task.title}>
             <span className="mark"><task.Mark size={21} /></span>

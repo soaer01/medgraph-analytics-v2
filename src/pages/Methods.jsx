@@ -2,16 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { graph } from '../lib/graph.js';
 import { setUserKey, userKey } from '../lib/api.js';
-import { Card, Stat } from '../components/ui.jsx';
-import { bytes, fixed, int, pct } from '../lib/format.js';
+import { Card } from '../components/ui.jsx';
+import { fixed, int, pct } from '../lib/format.js';
 
 export default function Methods({ server }) {
   const g = graph();
   const m = g.meta.model;
   const [key, setKey] = useState(userKey());
   const [saved, setSaved] = useState(false);
-  const files = Object.entries(g.meta.files);
-  const total = files.reduce((s, [, v]) => s + v, 0);
 
   return (
     <div className="page-enter">
@@ -101,43 +99,6 @@ export default function Methods({ server }) {
         </ul>
       </Card>
 
-      <Card title="How it runs" note="No server to wake, no database to host" style={{ marginTop: 'var(--gap)' }}>
-        <p>
-          Version 1 was a FastAPI service and a Streamlit interface on a free dyno. It read {bytes(20_000_000)} of CSV on every
-          cold start, and the host put it to sleep when nobody visited.
-        </p>
-        <p>
-          Version 2 moves all of that into the build. Scores for every pair, the graph itself and the centrality measures
-          are computed once and written as compact binary files served from a CDN. The browser reads them as typed arrays,
-          so searching, ranking and neighbour lookups happen locally with nothing to wait for. The adjacency list is
-          {' '}{bytes(g.meta.files['adj.bin'] ?? 0)}, and the app asks for only the bytes of the node you opened, using an HTTP
-          range request.
-        </p>
-        <p>
-          Two small serverless functions remain, and both only forward a request to Google so the API key is never exposed:
-          one for embeddings, one to stream an answer. They hold no state, which is why the app can sit on a free plan
-          and still answer instantly.
-        </p>
-        <div className="grid cols-3" style={{ marginTop: 14 }}>
-          <Stat label="Data shipped" value={bytes(total)} note="cached for a year" />
-          <Stat label="Graph ready in" value={`${g.loadMs} ms`} note="this visit, after download" />
-          <Stat label="Pairs precomputed" value={int(g.meta.compounds * g.meta.diseases)} />
-        </div>
-        <h3 style={{ margin: '18px 0 8px' }}>Files</h3>
-        <table>
-          <thead><tr><th>File</th><th className="num">Size</th><th>What it holds</th></tr></thead>
-          <tbody>
-            {files.map(([name, size]) => (
-              <tr key={name}>
-                <td className="mono" style={{ fontSize: 13 }}>{name}</td>
-                <td className="num">{bytes(size)}</td>
-                <td style={{ color: 'var(--muted)', fontSize: 13.5 }}>{FILE_NOTES[name] ?? ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-
       <Card title="Gemini key" note={server?.serverKey ? 'This deployment has its own key, so you do not need one.' : 'Needed only for the Ask page.'} style={{ marginTop: 'var(--gap)' }}>
         <p style={{ fontSize: 14.5 }}>
           Answers and embeddings use {server?.models?.text ?? 'Gemini'} through Google AI Studio. Get a free key at{' '}
@@ -162,13 +123,3 @@ export default function Methods({ server }) {
     </div>
   );
 }
-
-const FILE_NOTES = {
-  'adj.bin': 'Every edge, twice, packed into one integer each. Read by byte range.',
-  'adj_offsets.bin': 'Where each node\'s edges start.',
-  'nodes.bin': 'Degrees, centrality measures and community for every node.',
-  'names.json': 'Names and identifiers.',
-  'predictions.bin': 'A score for every compound and disease pair.',
-  'pairs.json': 'Which nodes the scores belong to, and the recorded treatments.',
-  'meta.json': 'Counts, relationship types and the model report.',
-};

@@ -53,7 +53,13 @@ export default function Documents() {
           ) : (
             <>
               <p style={{ margin: '0 0 10px', color: 'var(--muted)' }}>Drop files here, or</p>
-              <button className="btn primary" onClick={() => picker.current.click()}>Choose files</button>
+              <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+                <button className="btn primary" onClick={() => picker.current.click()}>Choose files</button>
+                <button className="btn quiet" onClick={async () => {
+                  const res = await fetch(`${import.meta.env.BASE_URL}samples/reading-note.md`);
+                  add([new File([await res.blob()], 'reading-note.md')]);
+                }}>Try a sample note</button>
+              </div>
               <input ref={picker} type="file" multiple accept=".pdf,.txt,.md,.markdown,.csv,.tsv,.json,.rtf" hidden
                 onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
             </>

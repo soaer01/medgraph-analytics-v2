@@ -269,6 +269,15 @@ label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4
 .parcel-rows table { min-width: 460px; }
 .parcel-rows thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 
+.eyebrow { margin: 0 0 4px; font-size: 13px; color: var(--faint); }
+
+.starts { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.starts h3 { font-size: 14px; }
+.starts ul { list-style: none; margin: 0; padding: 0; }
+.starts li { padding: 6px 0; border-top: 1px solid var(--rule); }
+.starts li a { display: block; }
+.starts li span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+
 .sample {
   margin: 0; padding: 11px 13px; overflow-x: auto;
   background: var(--sunk); border-radius: var(--radius);
