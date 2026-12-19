@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { loadGraph } from './lib/graph.js';
+import { health } from './lib/api.js';
+import Dashboard from './pages/Dashboard.jsx';
+import Explorer from './pages/Explorer.jsx';
+import Predictions from './pages/Predictions.jsx';
+import Documents from './pages/Documents.jsx';
+import Ask from './pages/Ask.jsx';
+import Methods from './pages/Methods.jsx';
+import Guide from './pages/Guide.jsx';
+import Sources from './pages/Sources.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+import CommandPalette, { PaletteButton } from './components/CommandPalette.jsx';
+import ShortlistDrawer from './components/Shortlist.jsx';
+import { Flask, Guide as GuideMark, Intake, Lattice, Page, Query, Rank, Readout } from './components/symbols.jsx';
+
+const NAV = [
+  { to: '/', end: true, label: 'Overview', Mark: Readout },
+  { to: '/predictions', label: 'Repurposing', Mark: Rank },
+  { to: '/explorer', label: 'Graph explorer', Mark: Lattice },
+  { to: '/sources', label: 'Add to the graph', Mark: Intake },
+  { to: '/documents', label: 'Documents', Mark: Page },
+  { to: '/ask', label: 'Ask', Mark: Query },
+  { to: '/guide', label: 'Guide', Mark: GuideMark },
+  { to: '/methods', label: 'Methods', Mark: Flask },
+];
+
+export default function App() {
+  const location = useLocation();
+  const [state, setState] = useState({ phase: 'loading', progress: 0, file: '' });
+  const [server, setServer] = useState(null);
+  const [palette, setPalette] = useState(false);
+
+  useEffect(() => {
+    loadGraph((progress, file) => setState((s) => ({ ...s, progress, file })))
+      .then((g) => setState({ phase: 'ready', graph: g }))
+      .catch((error) => setState({ phase: 'error', error }));
+    health().then(setServer);
+  }, []);
+
+  // One shortcut opens everything: a slash, or Ctrl+K for people who expect that.
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+      if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) {
+        e.preventDefault();
+        setPalette(true);
+      } else if (e.key === 'Escape') {
+        setPalette(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (state.phase === 'loading') {
+    return (
+      <div className="boot">
+        <div style={{ width: 210 }}>
+          <div className="bar" style={{ height: 3 }}><i style={{ width: `${state.progress * 100}%`, background: 'var(--primary)' }} /></div>
+        </div>
+        <p style={{ color: 'var(--muted)', fontSize: 14 }}>Loading the knowledge graph…</p>
+      </div>
+    );
+  }
+  if (state.phase === 'error') {
+    return (
+      <div className="boot">
+        <div style={{ maxWidth: 440 }}>
+          <h1>The graph could not be loaded</h1>
+          <p style={{ color: 'var(--muted)' }}>{String(state.error.message)}</p>
+          <p className="note">Run <code>npm run data</code> to build the data files, then reload.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="shell">
+      <aside className="rail">
+        <div className="brand">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="26" height="26" />
+          <span>
+            <b>MedGraph</b>
+            <span>Analytics v2</span>
+          </span>
+        </div>
+        <div style={{ padding: '0 10px 12px' }}><PaletteButton onOpen={() => setPalette(true)} /></div>
+        <nav>
+          {NAV.map(({ to, end, label, Mark }) => (
+            <NavLink key={to} to={to} end={end}>
+              <Mark size={16} /><span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="rail-foot">
+          <p style={{ margin: 0 }}>Research tool. Not medical advice.</p>
+          <p style={{ margin: '6px 0 0' }}>
+            <a href="https://github.com/soaer01" target="_blank" rel="noreferrer">Source</a> · Graph ready in {state.graph.loadMs} ms
+          </p>
+        </div>
+      </aside>
+
+      <main className="main">
+        <ErrorBoundary key={location.pathname}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/predictions" element={<Predictions />} />
+            <Route path="/explorer" element={<Explorer />} />
+            <Route path="/explorer/:id" element={<Explorer />} />
+            <Route path="/documents" element={<Documents />} />
+            <Route path="/ask" element={<Ask server={server} />} />
+            <Route path="/sources" element={<Sources />} />
+            <Route path="/guide" element={<Guide />} />
+            <Route path="/methods" element={<Methods server={server} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ErrorBoundary>
+      </main>
+
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <ShortlistDrawer />
+    </div>
+  );
+}

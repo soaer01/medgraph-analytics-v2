@@ -1,0 +1,234 @@
+{
+ "built": "2026-12-17",
+ "source": "Hetionet v1.0 subset, exported from Neo4j",
+ "nodes": 22634,
+ "edges": 562106,
+ "kinds": [
+  "Compound",
+  "Disease",
+  "Gene"
+ ],
+ "kindCounts": {
+  "Compound": 1552,
+  "Disease": 137,
+  "Gene": 20945
+ },
+ "metaedges": [
+  {
+   "code": "GiG",
+   "label": "interacts",
+   "from": "Gene",
+   "to": "Gene",
+   "count": 147164
+  },
+  {
+   "code": "CrC",
+   "label": "resembles",
+   "from": "Compound",
+   "to": "Compound",
+   "count": 6486
+  },
+  {
+   "code": "DdG",
+   "label": "downregulates",
+   "from": "Disease",
+   "to": "Gene",
+   "count": 7623
+  },
+  {
+   "code": "CtD",
+   "label": "treats",
+   "from": "Compound",
+   "to": "Disease",
+   "count": 755
+  },
+  {
+   "code": "CbG",
+   "label": "binds",
+   "from": "Compound",
+   "to": "Gene",
+   "count": 11571
+  },
+  {
+   "code": "CuG",
+   "label": "upregulates",
+   "from": "Compound",
+   "to": "Gene",
+   "count": 18756
+  },
+  {
+   "code": "DrD",
+   "label": "resembles",
+   "from": "Disease",
+   "to": "Disease",
+   "count": 543
+  },
+  {
+   "code": "DaG",
+   "label": "associates",
+   "from": "Disease",
+   "to": "Gene",
+   "count": 12623
+  },
+  {
+   "code": "CpD",
+   "label": "palliates",
+   "from": "Compound",
+   "to": "Disease",
+   "count": 390
+  },
+  {
+   "code": "GcG",
+   "label": "covaries",
+   "from": "Gene",
+   "to": "Gene",
+   "count": 61690
+  },
+  {
+   "code": "Gr>G",
+   "label": "regulates",
+   "from": "Gene",
+   "to": "Gene",
+   "count": 265672
+  },
+  {
+   "code": "CdG",
+   "label": "downregulates",
+   "from": "Compound",
+   "to": "Gene",
+   "count": 21102
+  },
+  {
+   "code": "DuG",
+   "label": "upregulates",
+   "from": "Disease",
+   "to": "Gene",
+   "count": 7731
+  }
+ ],
+ "compounds": 1552,
+ "diseases": 137,
+ "knownPairs": 755,
+ "model": {
+  "features": [
+   "compound_out_degree",
+   "compound_in_degree",
+   "disease_out_degree",
+   "disease_in_degree",
+   "compound_pagerank",
+   "disease_pagerank",
+   "compound_betweenness",
+   "disease_betweenness",
+   "compound_eigenvector",
+   "disease_eigenvector",
+   "compound_clustering",
+   "disease_clustering",
+   "same_louvain_community"
+  ],
+  "params": {
+   "bootstrap": true,
+   "criterion": "entropy",
+   "max_depth": 10,
+   "max_features": "sqrt",
+   "min_samples_leaf": 1,
+   "min_samples_split": 10,
+   "n_estimators": 200
+  },
+  "trainSize": 1208,
+  "testSize": 302,
+  "models": [
+   {
+    "name": "Degrees only",
+    "accuracy": 0.8178807947019867,
+    "precision": 0.8116883116883117,
+    "recall": 0.8278145695364238,
+    "f1": 0.819672131147541,
+    "rocAuc": 0.9121310468839086,
+    "cvRocAucMean": 0.8873031884566466,
+    "cvRocAucStd": 0.0031174298374904586
+   },
+   {
+    "name": "Graph features",
+    "accuracy": 0.8509933774834437,
+    "precision": 0.8486842105263158,
+    "recall": 0.8543046357615894,
+    "f1": 0.8514851485148515,
+    "rocAuc": 0.9293232752949432,
+    "cvRocAucMean": 0.9193500285075217,
+    "cvRocAucStd": 0.010529977775063622
+   },
+   {
+    "name": "Graph features, tuned",
+    "accuracy": 0.847682119205298,
+    "precision": 0.8301886792452831,
+    "recall": 0.8741721854304636,
+    "f1": 0.8516129032258064,
+    "rocAuc": 0.9286434805490987,
+    "cvRocAucMean": 0.9189772378404456,
+    "cvRocAucStd": 0.011313953579065577
+   }
+  ],
+  "importances": [
+   {
+    "feature": "disease_betweenness",
+    "importance": 0.1670848564748451
+   },
+   {
+    "feature": "compound_clustering",
+    "importance": 0.13625347100504645
+   },
+   {
+    "feature": "disease_pagerank",
+    "importance": 0.1279438195390988
+   },
+   {
+    "feature": "compound_out_degree",
+    "importance": 0.12629513475207327
+   },
+   {
+    "feature": "disease_in_degree",
+    "importance": 0.11802664261344292
+   },
+   {
+    "feature": "compound_betweenness",
+    "importance": 0.08423974113300357
+   },
+   {
+    "feature": "disease_out_degree",
+    "importance": 0.07190587167044678
+   },
+   {
+    "feature": "disease_clustering",
+    "importance": 0.06705807263346654
+   },
+   {
+    "feature": "compound_pagerank",
+    "importance": 0.062177896355104165
+   },
+   {
+    "feature": "compound_in_degree",
+    "importance": 0.034317245925623706
+   },
+   {
+    "feature": "same_louvain_community",
+    "importance": 0.004697247897848606
+   },
+   {
+    "feature": "compound_eigenvector",
+    "importance": 0.0
+   },
+   {
+    "feature": "disease_eigenvector",
+    "importance": 0.0
+   }
+  ]
+ },
+ "files": {
+  "adj.bin": 4496848,
+  "adj_offsets.bin": 90540,
+  "names.json": 543963,
+  "nodes.bin": 656386,
+  "pairs.json": 15766,
+  "predictions.bin": 425248
+ }
+}
