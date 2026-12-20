@@ -145,3 +145,18 @@ export function KindMark({ kind, size = 14 }) {
   const Mark = KIND_MARK[kind];
   return Mark ? <Mark size={size} className={`k-${kind}`} style={{ flex: 'none' }} /> : null;
 }
+
+/** Daylight: the page in its printed, paper-white state. */
+export const Sun = (p) => (
+  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3" {...p}>
+    <circle cx="8" cy="8" r="3.1" />
+    <path d="M8 1.4v1.7M8 12.9v1.7M1.4 8h1.7M12.9 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2" strokeLinecap="round" />
+  </svg>
+);
+
+/** Night: the same instrument read in the dark. */
+export const Moon = (p) => (
+  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3" {...p}>
+    <path d="M13 9.6A5.6 5.6 0 0 1 6.4 3a5.6 5.6 0 1 0 6.6 6.6Z" strokeLinejoin="round" />
+  </svg>
+);

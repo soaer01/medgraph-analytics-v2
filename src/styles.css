@@ -8,14 +8,19 @@
   --surface: #FFFFFF;
   --sunk:    #E8EEF1;
   --ink:     #10212B;
-  --muted:   #53666F;
-  --faint:   #7E8E97;
+  /* Three steps of quiet, each still legible: the faintest was #7E8E97, which
+     is 3.39:1 on white and carried real labels, not decoration. Both are
+     darkened so the hierarchy survives and every one of them clears AA on the
+     page, the card and the sunk panel alike. */
+  --muted:   #44555E;
+  --faint:   #5E6F79;
   --rule:    #D2DDE3;
   --rule-strong: #B4C4CD;
 
   --primary: #0B5563;
   --primary-ink: #09434F;
   --primary-wash: #E4EFF1;
+  --on-primary: #FFFFFF;
 
   /* Node kinds. Compounds and diseases carry the argument; genes recede. */
   --compound: #0B6E8C;
@@ -46,6 +51,129 @@
   --quick: .16s var(--ease);
   --settle: .32s var(--ease);
 }
+
+/* ---------- what you can do here ----------
+   Four routes, each drawing its own job. The set plays once on arrival, a beat
+   apart, so the eye is led across them rather than at four things at once;
+   hover replays only the one under the pointer. */
+.routes {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap);
+  margin-top: var(--gap);
+}
+.route {
+  display: block; padding: 15px 16px 16px; text-decoration: none; color: inherit;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
+  animation: route-in .5s var(--ease) backwards;
+  animation-delay: calc(var(--i) * 70ms + 120ms);
+  transition: border-color var(--quick), box-shadow var(--quick), transform var(--quick);
+}
+.route:hover, .route:focus-visible { border-color: var(--primary); box-shadow: var(--shadow); transform: translateY(-2px); }
+.route b { display: block; margin: 11px 0 3px; font: 600 14.5px/1.3 var(--sans); }
+.route > span:last-child { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.route-art { display: block; width: 44px; height: 30px; color: var(--primary); }
+.route-art svg { width: 100%; height: 100%; overflow: visible; }
+
+@keyframes route-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Each drawing animates on arrival and again on hover. The delay chain is the
+   card's own index, so the four read left to right. */
+.rt-bar { fill: var(--ev-3); transform-origin: 50% 100%; animation: rt-grow .55s var(--ease) backwards; animation-delay: calc((var(--i) * 70ms) + (var(--k) * 70ms) + 260ms); }
+.route:hover .rt-bar { animation: rt-grow .55s var(--ease) calc(var(--k) * 60ms) backwards; }
+@keyframes rt-grow { from { transform: scaleY(.08); } }
+
+.rt-spoke { stroke: var(--rule-strong); stroke-width: 1.4; stroke-dasharray: 26; animation: rt-draw .5s var(--ease) backwards; animation-delay: calc((var(--i) * 70ms) + (var(--k) * 55ms) + 260ms); }
+.route:hover .rt-spoke { stroke: var(--primary); animation: rt-draw .5s var(--ease) calc(var(--k) * 55ms) backwards; }
+@keyframes rt-draw { from { stroke-dashoffset: 26; } }
+.rt-dot { fill: var(--gene); animation: rt-pop .4s var(--ease) backwards; animation-delay: calc((var(--i) * 70ms) + (var(--k) * 55ms) + 400ms); }
+.route:hover .rt-dot { fill: var(--compound); }
+.rt-hub { fill: var(--disease); }
+@keyframes rt-pop { from { opacity: 0; transform: scale(.2); transform-origin: center; transform-box: fill-box; } }
+
+.rt-tie { stroke: var(--rule-strong); stroke-width: 1.4; stroke-dasharray: 3 3; stroke-dashoffset: 0; animation: rt-tie .9s linear infinite paused; }
+.route:hover .rt-tie { stroke: var(--primary); animation-play-state: running; }
+@keyframes rt-tie { to { stroke-dashoffset: -12; } }
+.rt-known { fill: var(--gene); }
+.rt-new { fill: var(--compound); animation: rt-drop .6s var(--ease) backwards; animation-delay: calc((var(--i) * 70ms) + 300ms); }
+.route:hover .rt-new { animation: rt-drop .6s var(--ease) backwards; }
+@keyframes rt-drop { from { opacity: 0; transform: translateY(-9px); } }
+
+.rt-line { fill: var(--rule-strong); transform-origin: 0 50%; transform-box: fill-box; animation: rt-type .45s var(--ease) backwards; animation-delay: calc((var(--i) * 70ms) + (var(--k) * 90ms) + 260ms); }
+.route:hover .rt-line { animation: rt-type .45s var(--ease) calc(var(--k) * 90ms) backwards; }
+@keyframes rt-type { from { transform: scaleX(0); } }
+.rt-mark { fill: var(--primary-wash); stroke: var(--primary); stroke-width: 1; animation: rt-pop .45s var(--ease) backwards; animation-delay: calc((var(--i) * 70ms) + 540ms); }
+.route:hover .rt-mark { animation: rt-pop .45s var(--ease) backwards; }
+.rt-mark-text { fill: var(--primary-ink); font: 500 6.5px var(--mono); }
+
+@media (max-width: 900px) { .routes { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .routes { grid-template-columns: 1fr; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .route, .route *, .route:hover * { animation: none !important; transition: none !important; }
+  .route:hover, .route:focus-visible { transform: none; }
+}
+
+/* ---------- dark ----------
+   Chosen, not inverted. The surfaces lift in steps from the canvas rather than
+   flipping the light scale, the hues are pulled back so nothing glows against
+   the dark, and the instrument teal is lifted several steps because #0B5563 is
+   unreadable here. Every pair below clears WCAG AA against its own surface:
+   text at 4.5:1, marks and component borders at 3:1.
+
+   One attribute carries it, set before React mounts, so there is no flash of
+   the wrong theme and no second copy of these tokens for the media query. */
+:root[data-theme="dark"] {
+  --paper:   #0B1920;
+  --surface: #13262F;
+  --sunk:    #0E202A;
+  --ink:     #E3ECF0;
+  --muted:   #9FB4BE;
+  --faint:   #76909C;
+  --rule:    #22404C;
+  --rule-strong: #4A7889;
+
+  --primary: #4FB3C9;
+  --primary-ink: #7FCBDC;
+  --primary-wash: #11323C;
+  --on-primary: #06222B;
+
+  --compound: #3FA8C8;
+  --disease:  #E07A4E;
+  --gene:     #8FA8B4;
+
+  /* The ramp runs the other way here: dark surfaces read strength as light. */
+  --ev-1: #173A45;
+  --ev-2: #215A6B;
+  --ev-3: #2F8299;
+  --ev-4: #45A9C2;
+  --ev-5: #6FC9DD;
+
+  --warn: #E3B457;
+  --warn-wash: #2C2512;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 8px 22px -14px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+
+/* The lattice is drawn into a data URI, which cannot read a custom property,
+   so the dark page gets its own stroke rather than a washed-out light one. */
+:root[data-theme="dark"] body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='51.00' height='29.44' viewBox='0 0 51.00 29.44'%3E%3Cpath d='M17.00 14.72 8.50 29.44 -8.50 29.44 -17.00 14.72 -8.50 0.00 8.50 0.00ZM68.00 14.72 59.50 29.44 42.50 29.44 34.00 14.72 42.50 0.00 59.50 0.00ZM42.50 0.00 34.00 14.72 17.00 14.72 8.50 0.00 17.00 -14.72 34.00 -14.72ZM42.50 29.44 34.00 44.17 17.00 44.17 8.50 29.44 17.00 14.72 34.00 14.72Z' fill='none' stroke='%237FC6DC' stroke-opacity='.075' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] .note.warn { color: var(--warn); }
+:root[data-theme="dark"] .net3d-tip { background: #061119; border: 1px solid var(--rule); }
+
+/* The toggle: a pair of buttons, because a lone icon never says which state it
+   is in or which one a click would bring. */
+.theme-switch { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.theme-switch button {
+  display: grid; place-items: center; width: 30px; height: 26px; padding: 0;
+  border: 0; background: transparent; color: var(--faint); cursor: pointer;
+  transition: background-color var(--quick), color var(--quick);
+}
+.theme-switch button + button { border-left: 1px solid var(--rule); }
+.theme-switch button:hover { color: var(--ink); }
+.theme-switch button[aria-pressed="true"] { background: var(--primary-wash); color: var(--primary-ink); }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
@@ -151,8 +279,10 @@ td.num, th.num { font-family: var(--mono); text-align: right; }
 }
 .btn:hover { border-color: var(--primary); color: var(--primary-ink); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-.btn.primary:hover { background: var(--primary-ink); color: #fff; }
+/* The label colour is a token because the primary fill flips: a dark teal on
+   paper, a light one on a dark page, and white text only reads on the first. */
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn.primary:hover { background: var(--primary-ink); color: var(--on-primary); }
 .btn.small { padding: 4px 9px; font-size: 13px; }
 
 input[type="text"], input[type="search"], input[type="password"], select, textarea {

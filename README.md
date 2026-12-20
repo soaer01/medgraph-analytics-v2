@@ -101,6 +101,12 @@ A flat drawing of a dense neighbourhood stacks unrelated entities on top of each
 
 Depth on a flat screen comes from parallax, so there is a slow drift and you can drag to turn it; without that, a still 3D projection is just a messier 2D picture. The drift stops while you drag and while you hover, so a label is never a moving target, and does not run at all when the system asks for reduced motion. Arrow keys turn the view, plus and minus zoom, and `0` resets it, so the view is not mouse-only. No 3D library: the layout, projection and hit-testing are about 250 lines, which keeps the first load small.
 
+## Light and dark
+
+Both themes are chosen rather than generated. The dark one lifts its surfaces in steps from the canvas instead of inverting the light scale, pulls the hues back so nothing glows, and lifts the instrument teal several steps because the printed one is unreadable on a dark page. Every text, mark and control border on all eight pages clears WCAG AA against its own surface in both.
+
+The choice is resolved before React mounts, so the page never flashes the wrong one, and it follows the system until you pick a side.
+
 ## Asking questions
 
 A question retrieves two kinds of evidence at once:

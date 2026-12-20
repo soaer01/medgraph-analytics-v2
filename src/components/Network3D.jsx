@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { metaedgeLabel } from '../lib/graph.js';
+import { onTheme, token, tokenAlpha } from '../lib/theme.js';
 
 /**
  * The neighbourhood in three dimensions.
@@ -11,7 +12,23 @@ import { metaedgeLabel } from '../lib/graph.js';
  * is just a messier 2D picture.
  */
 
-const COLOUR = { Compound: '#0B6E8C', Disease: '#A83D14', Gene: '#74909C' };
+/**
+ * A canvas cannot take var(--compound), so the palette is read off the document
+ * at paint time instead of being written twice. Re-read on every frame batch is
+ * wasteful, so it is cached and dropped whenever the theme changes.
+ */
+let palette = null;
+const readPalette = () => (palette ??= {
+  Compound: token('--compound', '#0B6E8C'),
+  Disease: token('--disease', '#A83D14'),
+  Gene: token('--gene', '#74909C'),
+  surface: token('--surface', '#FFFFFF'),
+  ink: token('--ink', '#10212B'),
+  primary: token('--primary', '#0B5563'),
+  lit: tokenAlpha('--primary', 0.95, '#0B5563'),
+  edge: token('--gene', '#8CA4B0'),
+});
+onTheme(() => { palette = null; });
 const CAMERA = 900;   // distance from the eye to the origin, in the same units as the layout
 
 export default function Network3D({ data, centre, height = 420, onSelect }) {
@@ -31,6 +48,7 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
     const c = canvas.current;
     if (!c || !layout) return;
     const ctx = c.getContext('2d');
+    const colour = () => readPalette();
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf;
     let width = 0;
@@ -87,7 +105,9 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
         const a = points[l.s], b = points[l.t];
         const lit = hover != null && (l.s === hover || l.t === hover);
         const fog = Math.max(0.05, Math.min(1, ((a.depth + b.depth) / 2 - 0.74) * 3));
-        ctx.strokeStyle = lit ? 'rgba(11,85,99,.95)' : `rgba(140,164,176,${(hover == null ? 0.5 : 0.14) * fog})`;
+        const line = colour();
+        ctx.strokeStyle = lit ? line.lit : line.edge;
+        ctx.globalAlpha = lit ? 1 : (hover == null ? 0.5 : 0.14) * fog;
         ctx.lineWidth = lit ? 1.8 : 1;
         ctx.beginPath();
         ctx.moveTo(a.sx, a.sy);
@@ -108,10 +128,11 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
         ctx.globalAlpha = near ? fog : fog * 0.3;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = COLOUR[n.kind] ?? COLOUR.Gene;
+        const pal = colour();
+        ctx.fillStyle = pal[n.kind] ?? pal.Gene;
         ctx.fill();
         ctx.lineWidth = isCentre ? 2.5 : 1.4;
-        ctx.strokeStyle = '#FFFFFF';
+        ctx.strokeStyle = pal.surface;
         ctx.stroke();
 
         if (n.added) {
@@ -119,7 +140,7 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
           ctx.arc(p.sx, p.sy, r + 3.5, 0, Math.PI * 2);
           ctx.lineWidth = 1.4;
           ctx.setLineDash([2.5, 2.5]);
-          ctx.strokeStyle = '#0B5563';
+          ctx.strokeStyle = pal.primary;
           ctx.stroke();
           ctx.setLineDash([]);
         }
@@ -130,16 +151,17 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
           ctx.font = `${isCentre ? 600 : 400} ${(isCentre ? 13 : 11.5) * Math.max(0.8, p.depth)}px "IBM Plex Sans", sans-serif`;
           ctx.textAlign = 'center';
           ctx.lineWidth = 3.5;
-          ctx.strokeStyle = 'rgba(255,255,255,.92)';
+          // The halo behind a label is the page colour, so the label reads
+          // on a dark canvas as well as a light one.
+          ctx.strokeStyle = pal.surface;
           ctx.strokeText(label, p.sx, p.sy - r - 5);
-          ctx.fillStyle = '#10212B';
+          ctx.fillStyle = pal.ink;
           ctx.fillText(label, p.sx, p.sy - r - 5);
         }
       }
       if (focusRef.current) {
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = 'var(--primary)';
-        ctx.strokeStyle = '#0B5563';
+        ctx.strokeStyle = colour().primary;
         ctx.lineWidth = 2;
         ctx.strokeRect(1, 1, width - 2, height - 2);
       }
@@ -250,7 +272,9 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
       )}
       <div className="net3d-foot">
         <span className="row" style={{ gap: 14 }}>
-          {Object.entries(COLOUR).map(([k, c]) => (
+          {/* The legend is markup, not canvas, so it can take the token directly
+              and follows the theme without the palette cache. */}
+          {[['Compound', 'var(--compound)'], ['Disease', 'var(--disease)'], ['Gene', 'var(--gene)']].map(([k, c]) => (
             <span key={k} className="row" style={{ gap: 5 }}>
               <svg width="9" height="9"><circle cx="4.5" cy="4.5" r="4.5" fill={c} /></svg>{k}
             </span>

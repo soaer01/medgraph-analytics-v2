@@ -13,7 +13,8 @@ import Sources from './pages/Sources.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import CommandPalette, { PaletteButton } from './components/CommandPalette.jsx';
 import ShortlistDrawer from './components/Shortlist.jsx';
-import { Flask, Guide as GuideMark, Intake, Lattice, Page, Query, Rank, Readout } from './components/symbols.jsx';
+import { Flask, Guide as GuideMark, Intake, Lattice, Page, Query, Rank, Readout, Sun, Moon } from './components/symbols.jsx';
+import { onTheme, setTheme, theme } from './lib/theme.js';
 
 const NAV = [
   { to: '/', end: true, label: 'Overview', Mark: Readout },
@@ -95,7 +96,8 @@ export default function App() {
           ))}
         </nav>
         <div className="rail-foot">
-          <p style={{ margin: 0 }}>Research tool. Not medical advice.</p>
+          <ThemeSwitch />
+          <p style={{ margin: '10px 0 0' }}>Research tool. Not medical advice.</p>
           <p style={{ margin: '6px 0 0' }}>
             <a href="https://github.com/soaer01" target="_blank" rel="noreferrer">Source</a> · Graph ready in {state.graph.loadMs} ms
           </p>
@@ -121,6 +123,29 @@ export default function App() {
 
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <ShortlistDrawer />
+    </div>
+  );
+}
+
+/**
+ * Light or dark, as two buttons rather than one.
+ *
+ * A single icon that swaps never says which state you are in or which one a
+ * click brings; a pair shows the current one pressed and the other as the
+ * offer. Set once here, read everywhere from one attribute on the document.
+ */
+function ThemeSwitch() {
+  const [mode, setMode] = useState(theme);
+  useEffect(() => onTheme(setMode), []);
+  const pick = (next) => { setTheme(next); setMode(next); };
+  return (
+    <div className="theme-switch" role="group" aria-label="Page theme">
+      <button aria-pressed={mode === 'light'} aria-label="Light theme" title="Light" onClick={() => pick('light')}>
+        <Sun />
+      </button>
+      <button aria-pressed={mode === 'dark'} aria-label="Dark theme" title="Dark" onClick={() => pick('dark')}>
+        <Moon />
+      </button>
     </div>
   );
 }

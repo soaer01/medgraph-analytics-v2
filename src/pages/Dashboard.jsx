@@ -6,6 +6,7 @@ import Search from '../components/Search.jsx';
 import { SaveStar } from '../components/Shortlist.jsx';
 import { Guide as GuideMark } from '../components/symbols.jsx';
 import Candidate from '../components/Candidate.jsx';
+import RouteCards from '../components/Routes.jsx';
 import { int, fixed, sci } from '../lib/format.js';
 
 const SEEN = 'medgraph.seenGuide';
@@ -36,6 +37,9 @@ export default function Dashboard() {
 
       {/* One candidate, read out in full, before the ranked list behind it. */}
       <Candidate rows={rows} />
+
+      {/* Then what the tool is for, before the long table of what it found. */}
+      <RouteCards />
 
       {showHint && (
         <div className="hint">
