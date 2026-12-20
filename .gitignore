@@ -9,3 +9,4 @@ dist/
 # Walkthrough working files; the finished video lives in public/
 build/walkthrough/frames/
 build/walkthrough/check/
+build/showcase/
