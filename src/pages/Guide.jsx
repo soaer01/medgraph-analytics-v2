@@ -87,17 +87,26 @@ export default function Guide() {
         </p>
       </div>
 
-      <Card title="Watch it first, if you prefer" note="About a minute, covering every task with the sample data">
+      <Card title="Watch it first, if you prefer" note="Two and a half minutes, recorded in the app, covering every task with the sample data">
         <video
           controls preload="metadata"
           style={{
-            width: '100%', aspectRatio: '16 / 9', display: 'block',
+            width: '100%', aspectRatio: '1600 / 904', display: 'block',
             borderRadius: 'var(--radius)', border: '1px solid var(--rule)', background: 'var(--ink)',
           }}
           src={`${import.meta.env.BASE_URL}walkthrough.mp4`}
-        />
+        >
+          {/* The same words are burned into the frames; this track makes them
+              selectable, searchable and available to a screen reader. */}
+          <track
+            kind="captions" srcLang="en" label="English"
+            src={`${import.meta.env.BASE_URL}walkthrough.vtt`}
+          />
+        </video>
         <p className="note" style={{ marginTop: 12 }}>
-          Every flow below has a sample to try, so nothing needs you to find data first.
+          Every click in it is real: the recording drives the live app, so what you see is what you get.
+          Subtitles are on the frames, and also as a caption track. Every flow below has a sample to try,
+          so nothing needs you to find data first.
         </p>
       </Card>
 

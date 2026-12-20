@@ -1,9 +1,11 @@
-"""Compose the captured frames into a narrated-by-caption walkthrough video.
+"""Encode the recorded take into the walkthrough video, with a subtitle track.
 
-Each step is held long enough to read, with a short crossfade between them, so
-the result can be watched without pausing. Run after capture_walkthrough.mjs.
+The take is a real screen recording: frames arrive only when the page changes,
+each stamped with the millisecond it was painted. This resamples that timeline
+to a fixed frame rate, draws each frame into a card with a caption band, and
+writes the matching WebVTT so the same words are available as subtitles.
 
-    node build/capture_walkthrough.mjs
+    node build/capture_walkthrough.mjs https://medgraph-analytics-v2.vercel.app
     python build/make_walkthrough_video.py
 """
 from __future__ import annotations
@@ -18,21 +20,24 @@ import imageio_ffmpeg
 
 HERE = Path(__file__).resolve().parent
 FRAMES = HERE / "walkthrough" / "frames"
-OUT = HERE.parent / "public" / "walkthrough.mp4"   # served by the app and linked from the README
+OUT = HERE.parent / "public" / "walkthrough.mp4"
+VTT = HERE.parent / "public" / "walkthrough.vtt"
 FONTS = HERE.parent.parent / "github-profile" / "tools" / "fonts"
 
-W, H = 1920, 1080
-FPS = 30
-HOLD = 4.6          # seconds a step stays on screen
-FADE = 0.45         # crossfade between steps
-TITLE_HOLD = 3.6
-END_HOLD = 3.4
+FPS = 25
+W, H = 1600, 904   # divisible by 8, so the encoder never rescales
+SHOT_W, SHOT_H = 1280, 720
+SHOT_X, SHOT_Y = (W - SHOT_W) // 2, 66
+BAND_Y = SHOT_Y + SHOT_H + 14          # top of the caption band
+OPEN_HOLD = 2.8
+END_HOLD = 3.0
+FADE = 0.4
 
 PAPER = (242, 245, 247)
 SURFACE = (255, 255, 255)
 INK = (16, 33, 43)
-MUTED = (83, 102, 111)
-FAINT = (126, 142, 151)
+MUTED = (68, 85, 94)
+FAINT = (94, 111, 121)
 RULE = (210, 221, 227)
 PRIMARY = (11, 85, 99)
 
@@ -48,102 +53,149 @@ def font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-F_TITLE = font("InstrumentSans-Bold.ttf", 38)
-F_CAPTION = font("InstrumentSans-Regular.ttf", 26)
-F_SMALL = font("InstrumentSans-Regular.ttf", 20)
-F_WORD = font("InstrumentSans-Bold.ttf", 24)
-F_BIG = font("InstrumentSans-Bold.ttf", 74)
-F_SUB = font("InstrumentSans-Regular.ttf", 32)
+F_NAME = font("InstrumentSans-Bold.ttf", 23)
+F_SMALL = font("InstrumentSans-Regular.ttf", 19)
+F_TITLE = font("InstrumentSans-Bold.ttf", 27)
+F_CAPTION = font("InstrumentSans-Regular.ttf", 22)
+F_BIG = font("InstrumentSans-Bold.ttf", 66)
+F_SUB = font("InstrumentSans-Regular.ttf", 29)
 
 
-def chrome(draw: ImageDraw.ImageDraw, step: int, total: int) -> None:
-    """The strip along the top: what this is, and how far through."""
-    draw.rectangle([0, 0, W, 70], fill=SURFACE)
-    draw.line([(0, 70), (W, 70)], fill=RULE, width=2)
-    draw.rounded_rectangle([44, 22, 72, 50], radius=7, fill=PRIMARY)
-    draw.text((86, 24), "MedGraph-Analytics", font=F_WORD, fill=INK)
-    label = f"{step} of {total}"
-    draw.text((W - 44 - draw.textlength(label, font=F_SMALL), 28), label, font=F_SMALL, fill=FAINT)
-    # A thin progress rule, so the length of the tour is obvious.
-    draw.rectangle([0, 68, int(W * step / total), 70], fill=PRIMARY)
+def cue_at(cues: list[dict], ms: int) -> dict | None:
+    for c in cues:
+        if c["start"] <= ms < (c["end"] or 10**9):
+            return c
+    return cues[-1] if cues and ms >= cues[-1]["start"] else None
 
 
-def compose(shot: Path, title: str, caption: str, step: int, total: int) -> Image.Image:
-    card = Image.new("RGB", (W, H), PAPER)
-    draw = ImageDraw.Draw(card)
-    chrome(draw, step, total)
+def card(shot: Image.Image, cue: dict | None, progress: float) -> Image.Image:
+    frame = Image.new("RGB", (W, H), PAPER)
+    draw = ImageDraw.Draw(frame)
 
-    # Sized so three wrapped caption lines still clear the bottom of the frame.
-    inner_w, inner_h = 1440, 810
-    img = Image.open(shot).convert("RGB").resize((inner_w, inner_h), Image.LANCZOS)
-    x, y = (W - inner_w) // 2, 92
-    draw.rectangle([x - 1, y - 1, x + inner_w, y + inner_h], outline=RULE, width=2)
-    card.paste(img, (x, y))
+    # A strip along the top: what this is, and how far through.
+    draw.rectangle([0, 0, W, 56], fill=SURFACE)
+    draw.line([(0, 56), (W, 56)], fill=RULE, width=2)
+    draw.rounded_rectangle([SHOT_X, 16, SHOT_X + 24, 40], radius=6, fill=PRIMARY)
+    draw.text((SHOT_X + 36, 17), "MedGraph-Analytics", font=F_NAME, fill=INK)
+    tail = "a walkthrough"
+    draw.text((SHOT_X + SHOT_W - draw.textlength(tail, font=F_SMALL), 21), tail, font=F_SMALL, fill=FAINT)
+    draw.rectangle([0, 54, int(W * progress), 56], fill=PRIMARY)
 
-    draw.text((x, y + inner_h + 24), title, font=F_TITLE, fill=INK)
-    for i, line in enumerate(textwrap.wrap(caption, width=112)[:3]):
-        draw.text((x, y + inner_h + 74 + i * 32), line, font=F_CAPTION, fill=MUTED)
-    return card
+    draw.rectangle([SHOT_X - 1, SHOT_Y - 1, SHOT_X + SHOT_W, SHOT_Y + SHOT_H], outline=RULE, width=2)
+    frame.paste(shot, (SHOT_X, SHOT_Y))
+
+    if cue:
+        draw.text((SHOT_X, BAND_Y), cue["title"], font=F_TITLE, fill=INK)
+        for i, line in enumerate(textwrap.wrap(cue["text"], width=118)[:2]):
+            draw.text((SHOT_X, BAND_Y + 38 + i * 27), line, font=F_CAPTION, fill=MUTED)
+    return frame
 
 
 def plain(lines: list[tuple[str, ImageFont.FreeTypeFont, tuple[int, int, int]]]) -> Image.Image:
-    """A centred card, for the opening and closing frames."""
-    card = Image.new("RGB", (W, H), PAPER)
-    draw = ImageDraw.Draw(card)
+    frame = Image.new("RGB", (W, H), PAPER)
+    draw = ImageDraw.Draw(frame)
     heights = [f.getbbox(t)[3] - f.getbbox(t)[1] for t, f, _ in lines]
-    total = sum(heights) + 26 * (len(lines) - 1)
+    total = sum(heights) + 24 * (len(lines) - 1)
     y = (H - total) // 2
     for (text, f, colour), h in zip(lines, heights):
         draw.text(((W - draw.textlength(text, font=f)) / 2, y), text, font=f, fill=colour)
-        y += h + 26
-    return card
+        y += h + 24
+    return frame
+
+
+def stamp(seconds: float) -> str:
+    ms = int(round(seconds * 1000))
+    h, ms = divmod(ms, 3_600_000)
+    m, ms = divmod(ms, 60_000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
+
+
+def write_vtt(cues: list[dict], offset: float, end: float) -> None:
+    out = ["WEBVTT", "", "NOTE Written by build/make_walkthrough_video.py from the recorded take.", ""]
+    for i, c in enumerate(cues, start=1):
+        start = offset + c["start"] / 1000
+        stop = offset + (c["end"] or end * 1000) / 1000
+        out += [str(i), f"{stamp(start)} --> {stamp(min(stop, end))}",
+                f"<b>{c['title']}</b>", c["text"], ""]
+    VTT.write_text("\n".join(out), encoding="utf-8")
 
 
 def main() -> None:
-    manifest = json.loads((FRAMES / "manifest.json").read_text(encoding="utf-8"))
-    total = len(manifest)
+    take = json.loads((FRAMES / "take.json").read_text(encoding="utf-8"))
+    frames, cues = take["frames"], take["cues"]
+    if not frames:
+        raise SystemExit("No frames in the take. Run capture_walkthrough.mjs first.")
+    duration = take["duration"] / 1000
     OUT.parent.mkdir(parents=True, exist_ok=True)
 
-    cards: list[tuple[Image.Image, float]] = [(
-        plain([
-            ("MedGraph-Analytics", F_BIG, INK),
-            ("Finding new uses for known drugs, and keeping the graph current", F_SUB, MUTED),
-        ]), TITLE_HOLD)]
-
-    for i, step in enumerate(manifest, start=1):
-        cards.append((compose(FRAMES / step["file"], step["title"], step["caption"], i, total), HOLD))
-
-    cards.append((
-        plain([
-            ("A research tool, not medical advice", F_TITLE, INK),
-            ("A score ranks how much a pair resembles known treatments. It is not evidence a drug works.", F_CAPTION, MUTED),
-            ("github.com/soaer01", F_SUB, PRIMARY),
-        ]), END_HOLD))
+    opening = plain([
+        ("MedGraph-Analytics", F_BIG, INK),
+        ("Finding new uses for known drugs, and keeping the graph current", F_SUB, MUTED),
+        ("Recorded in the app. Subtitles describe each step.", F_SMALL, FAINT),
+    ])
+    closing = plain([
+        ("A research tool, not medical advice", F_TITLE, INK),
+        ("A score ranks how much a pair resembles known treatments. It is not evidence that a drug works.", F_CAPTION, MUTED),
+        ("github.com/soaer01/medgraph-analytics-v2", F_SUB, PRIMARY),
+    ])
 
     writer = imageio_ffmpeg.write_frames(
-        str(OUT), (W, H), fps=FPS, quality=8,
-        macro_block_size=8, ffmpeg_log_level="error",
-        output_params=["-pix_fmt", "yuv420p", "-movflags", "+faststart"],
+        str(OUT), (W, H), fps=FPS, quality=None, macro_block_size=8,
+        ffmpeg_log_level="error",
+        output_params=["-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                       "-crf", "28", "-preset", "slow", "-tune", "animation", "-g", "100"],
     )
     writer.send(None)
 
-    fade_frames = int(FADE * FPS)
-    for index, (card, hold) in enumerate(cards):
-        arr = np.asarray(card)
-        if index > 0:
-            previous = np.asarray(cards[index - 1][0]).astype(np.float32)
-            current = arr.astype(np.float32)
-            for f in range(fade_frames):
-                t = (f + 1) / fade_frames
-                writer.send(np.ascontiguousarray(
-                    (previous * (1 - t) + current * t).astype(np.uint8)))
-        for _ in range(int(hold * FPS)):
-            writer.send(np.ascontiguousarray(arr))
+    def hold(image: Image.Image, seconds: float) -> None:
+        arr = np.ascontiguousarray(np.asarray(image))
+        for _ in range(int(seconds * FPS)):
+            writer.send(arr)
+
+    def crossfade(a: Image.Image, b: Image.Image) -> None:
+        first, second = np.asarray(a).astype(np.float32), np.asarray(b).astype(np.float32)
+        for f in range(int(FADE * FPS)):
+            t = (f + 1) / int(FADE * FPS)
+            writer.send(np.ascontiguousarray((first * (1 - t) + second * t).astype(np.uint8)))
+
+    hold(opening, OPEN_HOLD)
+
+    # Resample the recorded timeline: at each tick, the most recent painted frame.
+    total_ticks = int(duration * FPS)
+    index = 0
+    shown: Image.Image | None = None
+    cached_path: str | None = None
+    cached: Image.Image | None = None
+    first_card: Image.Image | None = None
+    for tick in range(total_ticks):
+        ms = tick * 1000 / FPS
+        while index + 1 < len(frames) and frames[index + 1]["t"] <= ms:
+            index += 1
+        path = frames[index]["file"]
+        if path != cached_path:
+            cached = Image.open(FRAMES / path).convert("RGB")
+            if cached.size != (SHOT_W, SHOT_H):
+                cached = cached.resize((SHOT_W, SHOT_H), Image.LANCZOS)
+            cached_path = path
+        shown = card(cached, cue_at(cues, int(ms)), (tick + 1) / total_ticks)
+        if first_card is None:
+            first_card = shown
+            crossfade(opening, first_card)
+        writer.send(np.ascontiguousarray(np.asarray(shown)))
+
+    if shown is not None:
+        crossfade(shown, closing)
+    hold(closing, END_HOLD)
     writer.close()
 
+    body = OPEN_HOLD + FADE
+    write_vtt(cues, body, body + duration)
+
     size = OUT.stat().st_size / 1_048_576
-    seconds = sum(h for _, h in cards) + FADE * (len(cards) - 1)
-    print(f"wrote {OUT}  ({size:.1f} MB, about {seconds:.0f}s, {len(cards)} cards)")
+    length = body + duration + FADE + END_HOLD
+    print(f"wrote {OUT}  ({size:.1f} MB, {length:.0f}s, {len(frames)} recorded frames)")
+    print(f"wrote {VTT}  ({len(cues)} cues)")
 
 
 if __name__ == "__main__":

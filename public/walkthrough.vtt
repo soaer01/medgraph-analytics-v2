@@ -1,0 +1,113 @@
+WEBVTT
+
+NOTE Written by build/make_walkthrough_video.py from the recorded take.
+
+1
+00:00:05.705 --> 00:00:08.916
+<b>Reading one candidate</b>
+The overview opens on a single drug and disease pair, read out in full rather than buried in a table.
+
+2
+00:00:08.916 --> 00:00:15.755
+<b>Stepping through the shortlist</b>
+The arrows move through the top twelve. Watch the dial: two pairs can score almost the same and rest on very different evidence.
+
+3
+00:00:15.755 --> 00:00:19.370
+<b>Keeping one for later</b>
+Saving a pair puts it in the shortlist drawer, which follows you across the pages.
+
+4
+00:00:19.370 --> 00:00:23.572
+<b>Ranking every pair</b>
+Repurposing scores every compound against every disease. All two hundred thousand of them are already scored, so nothing is computed while you wait.
+
+5
+00:00:23.572 --> 00:00:31.654
+<b>Filtering to one disease</b>
+Type a disease and pick it from the list to see its own ranking.
+
+6
+00:00:31.654 --> 00:00:36.835
+<b>Raising the floor</b>
+The slider drops everything below a score you choose, and the table re-ranks as it moves.
+
+7
+00:00:36.835 --> 00:00:40.681
+<b>Paging through the ranking</b>
+The pager says where you are in the whole ranking, not just on this screen.
+
+8
+00:00:40.681 --> 00:00:49.670
+<b>What a score rests on</b>
+Opening a pair shows the genes linked to both ends, and the features the model actually used. That is evidence you can check, rather than a number to trust.
+
+9
+00:00:49.670 --> 00:00:54.506
+<b>Reading a neighbourhood</b>
+The graph explorer opens on one entity so there is something to read straight away.
+
+10
+00:00:54.506 --> 00:01:03.647
+<b>Turning it in three dimensions</b>
+A flat drawing stacks unrelated entities on top of each other. Dragging turns the layout, so a crossing stops looking like a connection.
+
+11
+00:01:03.647 --> 00:01:08.397
+<b>Zooming in</b>
+The wheel zooms the graph alone. The page behind it stays put.
+
+12
+00:01:08.397 --> 00:01:13.912
+<b>Showing more neighbours</b>
+An entity can have hundreds of edges. The selector decides how many are drawn, ranked by centrality, and the pager walks through the rest.
+
+13
+00:01:13.912 --> 00:01:20.951
+<b>Following a connection</b>
+Clicking any entity opens it, and the neighbourhood re-forms around the new centre.
+
+14
+00:01:20.951 --> 00:01:30.341
+<b>Adding to the graph</b>
+The snapshot is from 2017, so anything approved since is missing. Open Targets and STRING fill that in, live.
+
+15
+00:01:30.341 --> 00:01:35.974
+<b>Fetching one entity</b>
+Searching Open Targets by name, then pulling everything it records for that drug.
+
+16
+00:01:35.974 --> 00:01:40.570
+<b>Reading the parcel before keeping it</b>
+Seventy-five relationships arrive, and ten of them touch entities the graph already has. That overlap is where new material ties in. Nothing is written until you keep it.
+
+17
+00:01:40.570 --> 00:01:48.403
+<b>Or a table of your own</b>
+A CSV works too, for data in no public database. There is a sample to try.
+
+18
+00:01:48.403 --> 00:01:57.279
+<b>Your own reading</b>
+Papers and notes are split and embedded in this browser. A sample note is there so the flow can be tried without finding a file first.
+
+19
+00:01:57.279 --> 00:02:10.072
+<b>Asking across both at once</b>
+A question is answered from your documents and from the graph together.
+
+20
+00:02:10.072 --> 00:02:23.374
+<b>Every claim carries a marker</b>
+Each statement is tagged back to the passage or graph fact it came from, so an answer can be checked line by line.
+
+21
+00:02:23.374 --> 00:02:28.605
+<b>Switching to the dark theme</b>
+The theme is chosen rather than inverted, and it holds across every page.
+
+22
+00:02:28.605 --> 00:02:34.146
+<b>The guide lists every task</b>
+Five things people come here to do, each with its steps and a sample to try. Methods sets out the model, its scores, and what it cannot tell you.

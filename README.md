@@ -10,14 +10,14 @@ Rank new uses for existing drugs across a biomedical knowledge graph, and ask qu
 
 ## A tour
 
-[**Watch the walkthrough**](public/walkthrough.mp4) — about a minute, covering each task with the sample data: reading a candidate, ranking by disease, exploring the graph in three dimensions, adding entities from Open Targets and from a CSV, and adding your own documents.
+[**Watch the walkthrough**](public/walkthrough.mp4) — two and a half minutes, recorded in the running app with subtitles on every step: reading a candidate, filtering the ranking to one disease, turning a neighbourhood in three dimensions, fetching an entity from Open Targets, importing a CSV, and asking a question answered from documents and the graph together. Every click in it actually happened; nothing is staged.
 
 It is built from the running app rather than shot by hand, so it can be rebuilt whenever the interface changes:
 
 ```bash
 npm run dev                             # in one terminal
-node build/capture_walkthrough.mjs      # drives the app, saves a frame per step
-python build/make_walkthrough_video.py  # composes and encodes public/walkthrough.mp4
+node build/capture_walkthrough.mjs [url]   # drives the app, records every frame + cues
+python build/make_walkthrough_video.py      # encodes public/walkthrough.mp4 and walkthrough.vtt
 ```
 
 ## Samples to try
