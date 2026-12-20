@@ -10,3 +10,11 @@
   for = "/data/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Client-side routing: anything that is not a function or a real file is the
+# app's own route, so serve the page and let the router read the URL. Netlify
+# checks published files first, so assets and /data are unaffected.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
