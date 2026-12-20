@@ -2,7 +2,12 @@
 // The key never reaches the browser: it comes from the deployment environment,
 // or from a key the visitor pasted, which is forwarded for that request only.
 
-export const TEXT_MODEL = 'gemini-4-hydrogen';   // generally available, has a free tier
+// gemini-4-hydrogen was the first choice and spent days answering 503 "this
+// model is currently experiencing high demand" on the free tier, taking 11s to
+// say so. Probing the deployment found gemini-flash-latest answering the same
+// call in about 2s. The -latest aliases track Google's current generally
+// available build, so this does not go stale with the next release.
+export const TEXT_MODEL = 'gemini-flash-latest';
 export const EMBED_MODEL = 'gemini-embedding-2'; // 3072 dimensions by default
 export const EMBED_DIMS = 768;                   // enough for passage search, 4x smaller to store
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -88,7 +93,7 @@ export async function usableModels(key) {
  * this keeps working after the next release. Anything not on this list is left
  * alone: picking by pattern once landed on a music model.
  */
-const FALLBACKS = ['gemini-flash-latest', 'gemini-pro-latest', 'gemini-flash-lite-latest'];
+const FALLBACKS = ['gemini-pro-latest', 'gemini-flash-lite-latest', 'gemini-4-hydrogen'];
 
 async function fallbackModels(key) {
   const have = new Set(await usableModels(key));
@@ -98,7 +103,10 @@ async function fallbackModels(key) {
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const ATTEMPT_MS = 7000;    // one try; a model that has not answered by now is stuck
+// A busy model can take 11s just to return its 503, so an attempt is given
+// long enough to read the refusal rather than abort it: a reported cause beats
+// a timeout. Two attempts and a fallback still fit inside the deadline.
+const ATTEMPT_MS = 9000;
 const DEADLINE_MS = 22000;  // the whole call, under the platform's own gateway timeout
 
 /**
