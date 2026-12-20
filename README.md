@@ -108,7 +108,9 @@ A question retrieves two kinds of evidence at once:
 1. **Passages** from your documents — embedded with `gemini-embedding-2` at 768 dimensions, stored in IndexedDB, ranked by cosine similarity in the browser.
 2. **Graph facts** — any drug or disease named in the question is matched against the graph, and its edges, centrality and model ranking are pulled in as text.
 
-Both go to `gemini-4-hydrogen` with instructions to cite each claim as `[D1]` or `[G2]`. Every piece of evidence is shown under the answer, so a claim can be traced to the passage or the graph fact behind it.
+Both go to `gemini-flash-latest` with instructions to cite each claim as `[D1]` or `[G2]`. Every piece of evidence is shown under the answer, so a claim can be traced to the passage or the graph fact behind it.
+
+A busy model is retried and then tried against another the key can reach, and whatever is left over is reported for what it is: a spent quota, an overloaded model and a rejected key lead to different next steps, so they are not all called a refusal. `GET /api/health?probe=1` times a one-word call against each candidate when something looks wrong.
 
 Documents never leave your browser. Only the text of each chunk is sent once, to turn it into numbers for search.
 
