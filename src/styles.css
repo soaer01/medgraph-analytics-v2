@@ -230,6 +230,28 @@ label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4
 .icon-btn:hover { background: var(--primary-wash); border-color: var(--primary); color: var(--primary-ink); }
 .icon-btn:active { transform: translateY(1px); }
 
+/* One page of a long neighbour ranking. The range sits between the two steps
+   so the reader sees where they are, not just that there is more. */
+.pager {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--rule);
+  font-size: 13.5px; color: var(--muted);
+}
+.pager span { text-align: center; }
+.pager button {
+  padding: 5px 12px; border: 1px solid var(--rule-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); font-size: 13px; cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--quick), color var(--quick), border-color var(--quick);
+}
+.pager button:hover:not(:disabled) { background: var(--primary-wash); border-color: var(--primary); color: var(--primary-ink); }
+.pager button:disabled { opacity: .45; cursor: default; }
+
+@media (max-width: 560px) {
+  .pager { flex-wrap: wrap; justify-content: center; }
+  .pager span { order: -1; width: 100%; }
+}
+
 .shimmer {
   display: inline-block; width: 44px; height: 15px; border-radius: 2px; vertical-align: -2px;
   background: linear-gradient(90deg, var(--sunk), var(--rule), var(--sunk));

@@ -58,7 +58,7 @@ export default function Methods({ server }) {
         <h3 style={{ margin: '18px 0 8px' }}>What the model leans on</h3>
         <table>
           <tbody>
-            {m.importances.slice(0, 8).map((f) => (
+            {m.importances.map((f) => (
               <tr key={f.feature}>
                 <td style={{ width: '38%' }}>{f.feature.replace(/_/g, ' ')}</td>
                 <td><span className="bar"><i style={{ width: `${(f.importance / m.importances[0].importance) * 100}%`, background: 'var(--ev-3)' }} /></span></td>

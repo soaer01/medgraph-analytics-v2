@@ -199,15 +199,18 @@ function wholeAdj() {
  * Links between the neighbours themselves are included as well, because those
  * are what make the picture show structure instead of a bare star.
  */
-export async function egoGraph(centre, { limit = 40, kinds = null } = {}) {
+export async function egoGraph(centre, { limit = 40, offset = 0, kinds = null } = {}) {
   const g = graph();
   let edges = await neighbours(centre);
   if (kinds) edges = edges.filter((e) => kinds.includes(g.kind[e.other]));
-  // Keep the best-connected neighbours; a hub with 2,000 genes is unreadable otherwise.
-  const picked = edges
+  // Rank by centrality, then show one page of it. A hub with 2,000 genes is
+  // unreadable at once, but the ones past the first page are still reachable:
+  // the caller steps `offset` through the ranking rather than losing them.
+  const ranked = edges
     .slice()
-    .sort((a, b) => (g.pagerank[b.other] - g.pagerank[a.other]))
-    .slice(0, limit);
+    .sort((a, b) => (g.pagerank[b.other] - g.pagerank[a.other]));
+  const start = Math.max(0, Math.min(offset, Math.max(0, ranked.length - 1)));
+  const picked = ranked.slice(start, start + limit);
 
   const ids = new Set([centre, ...picked.map((e) => e.other)]);
   const drawn = picked.map((e) => ({
@@ -223,7 +226,9 @@ export async function egoGraph(centre, { limit = 40, kinds = null } = {}) {
     picked,
     ids,
     linksBetweenNeighbours: 0,
-    truncated: edges.length - picked.length,
+    offset: start,
+    rank: { from: start + 1, to: start + picked.length },
+    more: start + picked.length < edges.length,
     total: edges.length,
   };
 }
@@ -297,7 +302,7 @@ export const isKnown = (compound, disease) => graph().known.has(`${compound}:${d
  * `only: 'new'` drops pairs the graph already records as treatments, which is
  * what makes the list a repurposing shortlist rather than a recall test.
  */
-export function rankPairs({ only = 'new', compound = null, disease = null, limit = 50, minProbability = 0 } = {}) {
+export function rankPairs({ only = 'new', compound = null, disease = null, limit = 50, offset = 0, minProbability = 0 } = {}) {
   const g = graph();
   const D = g.diseases.length;
   const floorRaw = Math.round(minProbability * 65535);
@@ -306,7 +311,10 @@ export function rankPairs({ only = 'new', compound = null, disease = null, limit
   // Keeping a bounded best-of list rather than every candidate followed by a
   // sort: the full build allocated 211,869 objects and took ~440 ms, which the
   // dashboard paid on load and the filters paid on every change.
-  const keep = Math.max(1, limit);
+  // A page deep in the ranking still needs everything above it selected, so the
+  // bounded list holds offset + limit and the page is cut from the end of it.
+  // The whole selection is ~12 ms, so paying it again per page is cheap.
+  const keep = Math.max(1, offset + limit);
   const batch = keep * 4;
   let best = [];
   let cut = -1;                       // nothing below this can reach the list
@@ -344,9 +352,15 @@ export function rankPairs({ only = 'new', compound = null, disease = null, limit
   }
   trim();
 
+  const page = best.slice(offset, offset + limit);
+
   return {
     considered,
-    rows: best.map((r) => ({
+    offset,
+    from: page.length ? offset + 1 : 0,
+    to: offset + page.length,
+    more: offset + page.length < considered,
+    rows: page.map((r) => ({
       compound: node(r.compound),
       disease: node(r.disease),
       probability: r.raw / 65535,

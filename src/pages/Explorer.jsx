@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { graph, nodeById, egoGraph, egoLinks, neighbours, metaedgeLabel, rankPairs, KIND, KIND_NAME } from '../lib/graph.js';
-import { Card, NodeLink, KindTag, Empty, Loading, Score } from '../components/ui.jsx';
+import { Card, NodeLink, KindTag, Empty, Loading, Score, Pager } from '../components/ui.jsx';
 import { KindMark } from '../components/symbols.jsx';
 import Search from '../components/Search.jsx';
 import NetworkView from '../components/NetworkView.jsx';
@@ -33,23 +33,27 @@ export default function Explorer() {
   const [ego, setEgo] = useState(null);
   const [edges, setEdges] = useState(null);
   const [size, setSize] = useState(35);
+  const [page, setPage] = useState(0);
   const [kinds, setKinds] = useState(null);
   const [dim, setDim] = useState(() => localStorage.getItem('medgraph.dim') ?? '3d');
   const pickDim = (d) => { setDim(d); localStorage.setItem('medgraph.dim', d); };
+
+  // A different entity, filter or page size means a different ranking, so start again at the top of it.
+  useEffect(() => { setPage(0); }, [node?.index, size, kinds]);
 
   useEffect(() => {
     if (!node) { setEgo(null); setEdges(null); return; }
     let live = true;
     setEgo(null);
     // Draw on the first request, then fill in the links between neighbours.
-    egoGraph(node.index, { limit: size, kinds }).then((d) => {
+    egoGraph(node.index, { limit: size, offset: page * size, kinds }).then((d) => {
       if (!live) return;
       setEgo(d);
       egoLinks(d).then((full) => live && setEgo(full));
     });
     neighbours(node.index).then((e) => live && setEdges(e));
     return () => { live = false; };
-  }, [node?.index, size, kinds]);
+  }, [node?.index, size, page, kinds]);
 
   const ranking = useMemo(() => {
     if (!node) return null;
@@ -95,7 +99,7 @@ export default function Explorer() {
       <div className="split">
         <Card
           title="Neighbourhood"
-          note={ego ? `${ego.nodes.length} of ${int(ego.total)} connected entities, most central first, with ${int(ego.linksBetweenNeighbours)} links among them` : 'Reading the graph'}
+          note={ego ? neighbourhoodNote(ego) : 'Reading the graph'}
           right={
             <div className="row" style={{ gap: 8 }}>
               <div className="seg">
@@ -121,6 +125,15 @@ export default function Explorer() {
                   : <NetworkView data={ego} centre={node.index} onSelect={(n) => n.index !== node.index && navigate(`/explorer/${encodeURIComponent(n.id)}`)} />)
               : <Empty title="Nothing connects here with that filter">Switch the filter back to All.</Empty>
           ) : <Loading what="Laying out the neighbourhood" />}
+
+          {ego && (
+            <Pager
+              from={ego.rank.from} to={ego.rank.to} total={ego.total}
+              step={size} more={ego.more} by="by centrality"
+              onPrevious={() => setPage((p) => Math.max(0, p - 1))}
+              onNext={() => setPage((p) => p + 1)}
+            />
+          )}
         </Card>
 
         <div className="grid" style={{ gap: 'var(--gap)', alignContent: 'start' }}>
@@ -227,6 +240,17 @@ function StartingPoints() {
       </div>
     </Card>
   );
+}
+
+/**
+ * The neighbourhood is one page of a centrality ranking, so the note says which
+ * page: a reader who sees "61-120 of 1,086" knows the picture is a slice and
+ * that the rest is a click away, where a bare count would read as the whole.
+ */
+function neighbourhoodNote(ego) {
+  const links = `${int(ego.linksBetweenNeighbours)} links among them`;
+  if (ego.total <= ego.picked.length) return `All ${int(ego.total)} connected entities, with ${links}`;
+  return `${int(ego.rank.from)}\u2013${int(ego.rank.to)} of ${int(ego.total)} connected entities, most central first, with ${links}`;
 }
 
 function tally(edges, g) {

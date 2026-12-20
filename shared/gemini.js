@@ -27,6 +27,114 @@ const NEEDS_KEY = {
   hint: 'Add a free key from aistudio.google.com in Settings, or set GEMINI_API_KEY on the deployment.',
 };
 
+/**
+ * What went wrong upstream, in words a reader can act on.
+ *
+ * Every non-2xx used to come back as "Gemini refused the request", which is
+ * only true for one of these. An overloaded model and a spent quota both look
+ * like a refusal to someone reading the interface, and they lead to opposite
+ * next steps, so each one says what it is.
+ */
+function upstreamError(status, detail) {
+  let message = '';
+  try { message = JSON.parse(detail)?.error?.message ?? ''; } catch { /* not JSON */ }
+  const say = (error, hint) => ({ error, hint, status, detail: detail.slice(0, 600) });
+
+  if (status === 429) {
+    return say('Gemini is rate limiting this key.', 'The free tier allows a few requests a minute. Wait a moment and ask again, or add your own key in Settings.');
+  }
+  if (status === 503 || status === 500 || status === 502) {
+    return say('Gemini is busy and could not answer.', 'Google reports the model as overloaded. This clears on its own; ask again in a minute.');
+  }
+  if (status === 401 || status === 403) {
+    return say('Gemini would not accept the key.', message || 'Check the key in Settings, or the GEMINI_API_KEY set on the deployment.');
+  }
+  if (status === 404) {
+    return say('That Gemini model is not available to this key.', message || 'The model may have been renamed or withdrawn.');
+  }
+  return say('Gemini could not answer.', message || `The API replied ${status}.`);
+}
+
+/** Models this key can actually call, fetched once and kept for the process. */
+let modelList = null;
+export async function usableModels(key) {
+  if (modelList) return modelList;
+  try {
+    const r = await fetch(`${BASE}?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+    if (!r.ok) return [];
+    const data = await r.json();
+    modelList = (data.models ?? [])
+      .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
+      .map((m) => m.name.replace(/^models\//, ''))
+      // Prefer plain generally-available names over dated previews and experiments.
+      .filter((n) => !/preview|exp|thinking|tts|image|vision|embedding/i.test(n))
+      .sort((a, b) => a.length - b.length);
+    return modelList;
+  } catch { return []; }
+}
+
+const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * One streaming call, retried while the model is merely busy, then tried
+ * against whatever other model the key can reach.
+ *
+ * A 503 means "try again later" rather than "no", so answering it with a
+ * failure wastes a question the API would have taken a second later. Two short
+ * retries cover the usual spike; a different model covers the rest. The whole
+ * thing is bounded so the platform's own gateway never times the function out
+ * before it can report what happened.
+ */
+async function generate(key, payload, { deadline = 20000 } = {}) {
+  const started = Date.now();
+  const left = () => deadline - (Date.now() - started);
+  const tried = [];
+  let last = null;
+
+  const attempt = async (model) => {
+    tried.push(model);
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), Math.max(2000, left()));
+    try {
+      return await fetch(`${BASE}/${model}:streamGenerateContent?alt=sse`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(payload),
+        signal: abort.signal,
+      });
+    } finally { clearTimeout(timer); }
+  };
+
+  for (let i = 0; i < 3 && left() > 3000; i++) {
+    try {
+      const r = await attempt(TEXT_MODEL);
+      if (r.ok && r.body) return { response: r, model: TEXT_MODEL };
+      last = { status: r.status, detail: await r.text().catch(() => '') };
+      if (!RETRYABLE.has(r.status)) break;
+    } catch (err) {
+      last = { status: 504, detail: `The request to Gemini timed out or was interrupted: ${err.message}` };
+      break;
+    }
+    if (left() > 4000) await wait(400 * (i + 1));
+  }
+
+  // Still stuck, and the reason was the model rather than the key or the
+  // request: try another model this key can reach.
+  if (last && RETRYABLE.has(last.status) && left() > 4000) {
+    for (const model of (await usableModels(key)).filter((m) => m !== TEXT_MODEL).slice(0, 2)) {
+      if (left() < 4000) break;
+      try {
+        const r = await attempt(model);
+        if (r.ok && r.body) return { response: r, model };
+        last = { status: r.status, detail: await r.text().catch(() => '') };
+      } catch { /* try the next one */ }
+    }
+  }
+
+  return { error: last ?? { status: 503, detail: '' }, tried };
+}
+
 /** Ask Gemini for an answer and stream the text back as it arrives. */
 export async function streamAnswer(request) {
   const { key } = keyFrom(request);
@@ -38,23 +146,27 @@ export async function streamAnswer(request) {
   if (!question || typeof question !== 'string') return json({ error: 'Ask a question.' }, 400);
   if (question.length > 4000) return json({ error: 'That question is too long.' }, 400);
 
-  const upstream = await fetch(`${BASE}/${TEXT_MODEL}:streamGenerateContent?alt=sse`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [
-        ...history.slice(-6).map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: String(m.text).slice(0, 4000) }] })),
-        { role: 'user', parts: [{ text: buildPrompt(question, context) }] },
-      ],
-      generationConfig: { temperature, maxOutputTokens: 1600 },
-    }),
-  });
+  const payload = {
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [
+      ...history.slice(-6).map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: String(m.text).slice(0, 4000) }] })),
+      { role: 'user', parts: [{ text: buildPrompt(question, context) }] },
+    ],
+    generationConfig: { temperature, maxOutputTokens: 1600 },
+    // This is a biomedical research tool: questions name diseases, drugs and
+    // doses, and the default thresholds read some of them as dangerous content.
+    // Raised to the high-confidence bar rather than switched off, and the system
+    // instruction still refuses to give medical advice.
+    safetySettings: [
+      'HARM_CATEGORY_HARASSMENT',
+      'HARM_CATEGORY_HATE_SPEECH',
+      'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+      'HARM_CATEGORY_DANGEROUS_CONTENT',
+    ].map((category) => ({ category, threshold: 'BLOCK_ONLY_HIGH' })),
+  };
 
-  if (!upstream.ok || !upstream.body) {
-    const detail = await upstream.text().catch(() => '');
-    return json({ error: 'Gemini refused the request.', status: upstream.status, detail: detail.slice(0, 600) }, 502);
-  }
+  const { response: upstream, model, error } = await generate(key, payload);
+  if (!upstream) return json(upstreamError(error.status, error.detail ?? ''), 502);
 
   // Gemini sends server-sent events; forward just the text so the client stays simple.
   const stream = new ReadableStream({
@@ -63,6 +175,8 @@ export async function streamAnswer(request) {
       const decode = new TextDecoder();
       const encode = new TextEncoder();
       let buffer = '';
+      let wrote = 0;
+      let stopped = null;
       try {
         for (;;) {
           const { done, value } = await reader.read();
@@ -72,15 +186,29 @@ export async function streamAnswer(request) {
           buffer = lines.pop() ?? '';
           for (const line of lines) {
             if (!line.startsWith('data:')) continue;
-            const payload = line.slice(5).trim();
-            if (!payload || payload === '[DONE]') continue;
+            const payloadLine = line.slice(5).trim();
+            if (!payloadLine || payloadLine === '[DONE]') continue;
             try {
-              const parsed = JSON.parse(payload);
-              for (const part of parsed.candidates?.[0]?.content?.parts ?? []) {
-                if (part.text) controller.enqueue(encode.encode(part.text));
+              const parsed = JSON.parse(payloadLine);
+              if (parsed.promptFeedback?.blockReason) stopped = parsed.promptFeedback.blockReason;
+              const candidate = parsed.candidates?.[0];
+              if (candidate?.finishReason && !['STOP', 'MAX_TOKENS'].includes(candidate.finishReason)) {
+                stopped = candidate.finishReason;
+              }
+              for (const part of candidate?.content?.parts ?? []) {
+                if (part.text) { controller.enqueue(encode.encode(part.text)); wrote += part.text.length; }
               }
             } catch { /* a partial event; the next chunk completes it */ }
           }
+        }
+        // A stream can end with nothing in it, which looks like a silent failure
+        // unless the reason is said out loud.
+        if (!wrote) {
+          controller.enqueue(encode.encode(stopped === 'SAFETY'
+            ? "Gemini stopped this answer on its safety filter. Try asking about the evidence itself, for example what the graph records for a named drug and disease."
+            : stopped === 'RECITATION'
+              ? 'Gemini stopped because the answer was reproducing its training data too closely. Rephrasing the question usually clears it.'
+              : 'Gemini returned an empty answer. Ask again, or rephrase the question.'));
         }
       } catch (err) {
         controller.enqueue(encode.encode(`\n\n[The answer stopped early: ${err.message}]`));
@@ -90,7 +218,12 @@ export async function streamAnswer(request) {
     },
   });
   return new Response(stream, {
-    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' },
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-accel-buffering': 'no',
+      'x-model': model,
+    },
   });
 }
 
@@ -107,21 +240,30 @@ export async function embed(request) {
 
   // gemini-embedding-2 takes the task in the text itself rather than a task_type field.
   const prefix = body.kind === 'query' ? 'task: search result | query: ' : 'task: search result | passage: ';
-  const upstream = await fetch(`${BASE}/${EMBED_MODEL}:batchEmbedContents`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      requests: texts.map((t) => ({
-        model: `models/${EMBED_MODEL}`,
-        content: { parts: [{ text: prefix + String(t).slice(0, 8000) }] },
-        outputDimensionality: EMBED_DIMS,
-      })),
-    }),
+  const payload = JSON.stringify({
+    requests: texts.map((t) => ({
+      model: `models/${EMBED_MODEL}`,
+      content: { parts: [{ text: prefix + String(t).slice(0, 8000) }] },
+      outputDimensionality: EMBED_DIMS,
+    })),
   });
+
+  // Embedding a document is dozens of calls, so one busy moment would otherwise
+  // fail the whole upload. Same short retry as the answer path.
+  let upstream;
+  for (let i = 0; i < 3; i++) {
+    upstream = await fetch(`${BASE}/${EMBED_MODEL}:batchEmbedContents`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: payload,
+    });
+    if (upstream.ok || !RETRYABLE.has(upstream.status)) break;
+    await wait(400 * (i + 1));
+  }
 
   if (!upstream.ok) {
     const detail = await upstream.text().catch(() => '');
-    return json({ error: 'Gemini refused the request.', status: upstream.status, detail: detail.slice(0, 600) }, 502);
+    return json(upstreamError(upstream.status, detail), 502);
   }
   const data = await upstream.json();
   const vectors = (data.embeddings ?? []).map((e) => normalise(e.values ?? []));

@@ -165,6 +165,27 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
     return best;
   };
 
+  // React attaches wheel at the root as a passive listener, where preventDefault
+  // is ignored, so a wheel over the canvas zoomed the graph AND scrolled or
+  // zoomed the page behind it. A non-passive listener on the canvas itself keeps
+  // the gesture local. A trackpad pinch arrives as wheel with ctrlKey set, which
+  // is browser zoom, so that is swallowed here too; the keyboard zoom shortcuts
+  // and the rest of the page are untouched.
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const v = view.current;
+      // A pinch reports much larger deltas than a notched wheel; scale it down
+      // so the two gestures move the zoom at a comparable rate.
+      const step = e.ctrlKey ? Math.exp(-e.deltaY / 180) : (e.deltaY > 0 ? 0.92 : 1.08);
+      v.zoom = Math.max(0.55, Math.min(2.6, v.zoom * step));
+    };
+    c.addEventListener('wheel', onWheel, { passive: false });
+    return () => c.removeEventListener('wheel', onWheel);
+  }, []);
+
   return (
     <div ref={wrap} className="net3d">
       <canvas
@@ -188,10 +209,6 @@ export default function Network3D({ data, centre, height = 420, onSelect }) {
             '0': () => { v.zoom = 1; v.yaw = 0.5; v.pitch = -0.25; },
           };
           if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
-        }}
-        onWheel={(e) => {
-          const v = view.current;
-          v.zoom = Math.max(0.55, Math.min(2.6, v.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
         }}
         onPointerDown={(e) => {
           canvas.current.setPointerCapture(e.pointerId);

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { graph, matchByName, metaedgeLabel, overlayCount } from '../lib/graph.js';
 import { FILE_SOURCE, SOURCES, VOCABULARY_WORDS, parseTable, sourceById } from '../lib/sources.js';
 import * as overlay from '../lib/overlay.js';
-import { Card, Empty, KindTag, Loading } from '../components/ui.jsx';
+import { Card, Empty, KindTag, Loading, Pager } from '../components/ui.jsx';
 import { Close, Download, KindMark } from '../components/symbols.jsx';
 import { int, when } from '../lib/format.js';
 
@@ -283,9 +283,16 @@ function download() {
 }
 
 /** What arrived, before anything is written. */
+const PARCEL_ROWS = 25;
+
 function Parcel({ parcel, onKeep, onDiscard, saving }) {
   const linked = parcel.knownNodes.length;
   const fresh = parcel.newNodes.length;
+  const [page, setPage] = useState(0);
+  // A different parcel is a different list, so start it at the top.
+  useEffect(() => { setPage(0); }, [parcel]);
+  const start = page * PARCEL_ROWS;
+  const rows = parcel.edges.slice(start, start + PARCEL_ROWS);
   return (
     <Card
       className="parcel"
@@ -324,8 +331,8 @@ function Parcel({ parcel, onKeep, onDiscard, saving }) {
         <table>
           <thead><tr><th>From</th><th>Relationship</th><th>To</th><th className="num">Score</th></tr></thead>
           <tbody>
-            {parcel.edges.slice(0, 40).map((e, i) => (
-              <tr key={i}>
+            {rows.map((e, i) => (
+              <tr key={start + i}>
                 <td><EndPoint id={e.source} parcel={parcel} /></td>
                 <td style={{ color: 'var(--muted)', fontSize: 13.5 }}>{e.via ?? labelFor(e.metaedge)}</td>
                 <td><EndPoint id={e.target} parcel={parcel} /></td>
@@ -335,9 +342,15 @@ function Parcel({ parcel, onKeep, onDiscard, saving }) {
           </tbody>
         </table>
       </div>
-      {parcel.edges.length > 40 && (
+      <Pager
+        from={start + 1} to={start + rows.length} total={parcel.edges.length}
+        step={PARCEL_ROWS} more={start + rows.length < parcel.edges.length} unit="relationships"
+        onPrevious={() => setPage((p) => Math.max(0, p - 1))}
+        onNext={() => setPage((p) => p + 1)}
+      />
+      {parcel.edges.length > PARCEL_ROWS && (
         <p className="note" style={{ marginTop: 10 }}>
-          Showing 40 of {int(parcel.edges.length)}. All of them are added if you keep this.
+          Paging only changes what is listed here. All {int(parcel.edges.length)} are added if you keep this.
         </p>
       )}
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { graph, rankPairs, nodeById, scoreHistogram, sharedNeighbours, probability, isKnown, metaedgeLabel, KIND } from '../lib/graph.js';
-import { Card, NodeLink, Score, Histogram, Empty, Loading, KindTag } from '../components/ui.jsx';
+import { Card, NodeLink, Score, Histogram, Empty, Loading, KindTag, Pager } from '../components/ui.jsx';
 import Search from '../components/Search.jsx';
 import Breakdown from '../components/Breakdown.jsx';
 import { SaveStar } from '../components/Shortlist.jsx';
@@ -13,17 +13,21 @@ export default function Predictions() {
   const [only, setOnly] = useState('new');
   const [floor, setFloor] = useState(0);
   const [limit, setLimit] = useState(50);
+  const [page, setPage] = useState(0);
 
   const compound = params.get('compound') ? nodeById(params.get('compound')) : null;
   const disease = params.get('disease') ? nodeById(params.get('disease')) : null;
   const pairMode = compound && disease;
 
   const histogram = useMemo(() => scoreHistogram(40), []);
+  // A new filter or page size is a different ranking, so go back to the top of it.
+  useEffect(() => { setPage(0); }, [only, floor, limit, compound?.index, disease?.index, pairMode]);
+
   const result = useMemo(() => rankPairs({
-    only, minProbability: floor, limit,
+    only, minProbability: floor, limit, offset: page * limit,
     compound: compound?.index ?? null,
     disease: pairMode ? null : disease?.index ?? null,
-  }), [only, floor, limit, compound, disease, pairMode]);
+  }), [only, floor, limit, page, compound, disease, pairMode]);
 
   const setFilter = (key, node) => {
     const next = new URLSearchParams(params);
@@ -84,7 +88,7 @@ export default function Predictions() {
             </Card>
             <Card title="What the filter matched">
               <p style={{ fontSize: 14, color: 'var(--muted)' }}>
-                {int(result.considered)} pairs match, showing the top {Math.min(limit, result.rows.length)}.
+                {int(result.considered)} pairs match, showing {int(result.from)}&ndash;{int(result.to)} of them.
                 {only === 'new' && ' Pairs already recorded as treatments are hidden, so what is left is the shortlist.'}
               </p>
               <p className="note warn" style={{ marginTop: 10 }}>
@@ -105,7 +109,7 @@ export default function Predictions() {
                 <tbody>
                   {result.rows.map((r, i) => (
                     <tr key={`${r.compound.id}-${r.disease.id}`}>
-                      <td className="mono" style={{ color: 'var(--faint)', fontSize: 12 }}>{i + 1}</td>
+                      <td className="mono" style={{ color: 'var(--faint)', fontSize: 12 }}>{int(result.offset + i + 1)}</td>
                       <td><NodeLink node={r.compound} /></td>
                       <td><NodeLink node={r.disease} /></td>
                       <td><Score value={r.probability} delay={Math.min(i, 24) * 22} /></td>
@@ -122,6 +126,12 @@ export default function Predictions() {
                 </tbody>
               </table>
             )}
+            <Pager
+              from={result.from} to={result.to} total={result.considered}
+              step={limit} more={result.more} unit="pairs"
+              onPrevious={() => setPage((p) => Math.max(0, p - 1))}
+              onNext={() => setPage((p) => p + 1)}
+            />
           </Card>
         </>
       )}

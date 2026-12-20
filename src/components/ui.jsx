@@ -103,3 +103,27 @@ export function Histogram({ counts, threshold = null, height = 96, label }) {
     </figure>
   );
 }
+
+/**
+ * One page of a longer list.
+ *
+ * Every long list in this app is a ranking, so the range matters as much as the
+ * steps: "61-120 of 1,086" tells a reader the picture is a slice and roughly how
+ * deep they are, where a bare "next" leaves them counting clicks. The buttons
+ * name how many move, and never read zero, so a disabled step still says what it
+ * would do.
+ */
+export function Pager({ from, to, total, step, more, onPrevious, onNext, unit = '', by = '' }) {
+  // Nothing beyond this page and nothing before it: the list fits, so say nothing.
+  if (!total || (from === 1 && !more)) return null;
+  const back = from > 1;
+  return (
+    <div className="pager">
+      <button disabled={!back} onClick={onPrevious}>Previous {int(step)}</button>
+      <span>
+        {int(from)}&ndash;{int(to)} of {int(total)}{unit ? ` ${unit}` : ''}{by ? ` ${by}` : ''}
+      </span>
+      <button disabled={!more} onClick={onNext}>Next {int(more ? Math.min(step, total - to) : step)}</button>
+    </div>
+  );
+}
