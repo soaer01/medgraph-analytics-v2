@@ -50,4 +50,18 @@ test('the raw detail is kept, but bounded', () => {
   assert.equal(out.detail.length, 600);
 });
 
+// The fallback list is written out by name because picking by pattern once
+// chose a music model: Google's catalogue advertises generateContent on music,
+// image and transcription models too.
+const fb = src.slice(src.indexOf('const FALLBACKS'), src.indexOf('async function fallbackModels'));
+const { FALLBACKS } = await import(`data:text/javascript,${encodeURIComponent(`export ${fb}`)}`);
+
+test('every fallback is a Gemini text model, not music, image or transcription', () => {
+  assert.ok(FALLBACKS.length > 0, 'there should be somewhere to fall back to');
+  for (const m of FALLBACKS) {
+    assert.match(m, /^gemini-/, `${m} should be a Gemini model`);
+    assert.doesNotMatch(m, /lyria|banana|transcribe|embedding|tts|omni|gemma/i, `${m} cannot answer a question`);
+  }
+});
+
 console.log(`\n${passed} checks passed`);

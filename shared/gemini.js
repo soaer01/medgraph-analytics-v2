@@ -55,7 +55,14 @@ function upstreamError(status, detail) {
   return say('Gemini could not answer.', message || `The API replied ${status}.`);
 }
 
-/** Models this key can actually call, fetched once and kept for the process. */
+/**
+ * Models this key can actually call, fetched once and kept for the process.
+ *
+ * The list is mixed: alongside the chat models it carries music, image,
+ * transcription and embedding models, which all advertise generateContent but
+ * cannot answer a question. Reported as-is for diagnostics; the fallback below
+ * picks from it by name rather than taking whatever comes first.
+ */
 let modelList = null;
 export async function usableModels(key) {
   if (modelList) return modelList;
@@ -65,12 +72,24 @@ export async function usableModels(key) {
     const data = await r.json();
     modelList = (data.models ?? [])
       .filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'))
-      .map((m) => m.name.replace(/^models\//, ''))
-      // Prefer plain generally-available names over dated previews and experiments.
-      .filter((n) => !/preview|exp|thinking|tts|image|vision|embedding/i.test(n))
-      .sort((a, b) => a.length - b.length);
+      .map((m) => m.name.replace(/^models\//, ''));
     return modelList;
   } catch { return []; }
+}
+
+/**
+ * Where to go when the usual model is busy, in order of preference.
+ *
+ * Google keeps `-latest` aliases pointed at the current generally available
+ * flash and pro text models, so naming those rather than a dated build means
+ * this keeps working after the next release. Anything not on this list is left
+ * alone: picking by pattern once landed on a music model.
+ */
+const FALLBACKS = ['gemini-flash-latest', 'gemini-pro-latest', 'gemini-flash-lite-latest'];
+
+async function fallbackModels(key) {
+  const have = new Set(await usableModels(key));
+  return FALLBACKS.filter((m) => m !== TEXT_MODEL && have.has(m));
 }
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -122,7 +141,7 @@ async function generate(key, payload, { deadline = 20000 } = {}) {
   // Still stuck, and the reason was the model rather than the key or the
   // request: try another model this key can reach.
   if (last && RETRYABLE.has(last.status) && left() > 4000) {
-    for (const model of (await usableModels(key)).filter((m) => m !== TEXT_MODEL).slice(0, 2)) {
+    for (const model of (await fallbackModels(key)).slice(0, 2)) {
       if (left() < 4000) break;
       try {
         const r = await attempt(model);
