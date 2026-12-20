@@ -43,6 +43,9 @@ function upstreamError(status, detail) {
   if (status === 429) {
     return say('Gemini is rate limiting this key.', 'The free tier allows a few requests a minute. Wait a moment and ask again, or add your own key in Settings.');
   }
+  if (status === 504) {
+    return say('Gemini did not answer in time.', 'The model and the alternatives were all too slow to respond. This is load on their side; ask again in a minute.');
+  }
   if (status === 503 || status === 500 || status === 502) {
     return say('Gemini is busy and could not answer.', 'Google reports the model as overloaded. This clears on its own; ask again in a minute.');
   }
@@ -95,26 +98,30 @@ async function fallbackModels(key) {
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const ATTEMPT_MS = 7000;    // one try; a model that has not answered by now is stuck
+const DEADLINE_MS = 22000;  // the whole call, under the platform's own gateway timeout
+
 /**
  * One streaming call, retried while the model is merely busy, then tried
- * against whatever other model the key can reach.
+ * against another model the key can reach.
  *
  * A 503 means "try again later" rather than "no", so answering it with a
- * failure wastes a question the API would have taken a second later. Two short
- * retries cover the usual spike; a different model covers the rest. The whole
- * thing is bounded so the platform's own gateway never times the function out
- * before it can report what happened.
+ * failure throws away a question the API would have taken a second later. The
+ * budget is split per attempt rather than spent on the first one: an
+ * overloaded model does not refuse, it hangs, and a single long wait used to
+ * eat the whole deadline and leave no room to try anywhere else.
+ *
+ * The timer is cleared the moment the response headers arrive, so it bounds
+ * how long we wait to be answered, never how long the answer may run.
  */
-async function generate(key, payload, { deadline = 20000 } = {}) {
+async function generate(key, payload) {
   const started = Date.now();
-  const left = () => deadline - (Date.now() - started);
-  const tried = [];
+  const left = () => DEADLINE_MS - (Date.now() - started);
   let last = null;
 
   const attempt = async (model) => {
-    tried.push(model);
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), Math.max(2000, left()));
+    const timer = setTimeout(() => abort.abort(), Math.min(ATTEMPT_MS, Math.max(2000, left())));
     try {
       return await fetch(`${BASE}/${model}:streamGenerateContent?alt=sse`, {
         method: 'POST',
@@ -125,33 +132,32 @@ async function generate(key, payload, { deadline = 20000 } = {}) {
     } finally { clearTimeout(timer); }
   };
 
-  for (let i = 0; i < 3 && left() > 3000; i++) {
+  // The usual model twice, then whatever else this key can reach.
+  const run = async (model) => {
     try {
-      const r = await attempt(TEXT_MODEL);
-      if (r.ok && r.body) return { response: r, model: TEXT_MODEL };
+      const r = await attempt(model);
+      if (r.ok && r.body) return { response: r, model };
       last = { status: r.status, detail: await r.text().catch(() => '') };
-      if (!RETRYABLE.has(r.status)) break;
     } catch (err) {
-      last = { status: 504, detail: `The request to Gemini timed out or was interrupted: ${err.message}` };
-      break;
+      last = { status: 504, detail: `${model} did not answer within ${ATTEMPT_MS / 1000}s (${err.message}).` };
     }
-    if (left() > 4000) await wait(400 * (i + 1));
+    return null;
+  };
+
+  for (let i = 0; i < 2 && left() > 3000; i++) {
+    const got = await run(TEXT_MODEL);
+    if (got) return got;
+    if (!RETRYABLE.has(last.status)) return { error: last };
+    if (left() > 4000) await wait(300);
   }
 
-  // Still stuck, and the reason was the model rather than the key or the
-  // request: try another model this key can reach.
-  if (last && RETRYABLE.has(last.status) && left() > 4000) {
-    for (const model of (await fallbackModels(key)).slice(0, 2)) {
-      if (left() < 4000) break;
-      try {
-        const r = await attempt(model);
-        if (r.ok && r.body) return { response: r, model };
-        last = { status: r.status, detail: await r.text().catch(() => '') };
-      } catch { /* try the next one */ }
-    }
+  for (const model of await fallbackModels(key)) {
+    if (left() < 3000) break;
+    const got = await run(model);
+    if (got) return got;
   }
 
-  return { error: last ?? { status: 503, detail: '' }, tried };
+  return { error: last ?? { status: 503, detail: '' } };
 }
 
 /** Ask Gemini for an answer and stream the text back as it arrives. */

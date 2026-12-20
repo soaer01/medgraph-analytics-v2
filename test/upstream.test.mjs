@@ -29,6 +29,12 @@ test('a spent quota says so, and says what to do', () => {
   assert.match(out.hint, /own key|wait/i);
 });
 
+test('a timeout is reported as slowness, not as a refusal or a bad request', () => {
+  const out = upstreamError(504, 'gemini-4-hydrogen did not answer within 7s.');
+  assert.ok(!/refus/i.test(out.error));
+  assert.match(out.error, /in time/i);
+});
+
 test('a bad key is distinguished from a bad model', () => {
   assert.match(upstreamError(403, googleSays(403, 'API key not valid')).error, /key/i);
   assert.match(upstreamError(404, googleSays(404, 'not found')).error, /model/i);
