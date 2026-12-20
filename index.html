@@ -6,6 +6,20 @@
     <title>MedGraph-Analytics</title>
     <meta name="description" content="Rank new uses for known drugs across a 562,000-edge biomedical knowledge graph, and ask questions answered from your own documents and the graph together." />
     <meta name="color-scheme" content="light" />
+
+    <!-- Link previews. Without these a share is a bare URL and a grey box, which
+         reads as a broken link; LinkedIn refused to build a card at all until
+         the page offered a title, a description and an image of its own. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MedGraph-Analytics" />
+    <meta property="og:title" content="MedGraph-Analytics — which known drugs might treat something else?" />
+    <meta property="og:description" content="Ranks new uses for known drugs across 22,634 entities and 562,106 relationships from Hetionet. Read a candidate, turn its neighbourhood in three dimensions, and ask questions against your own documents." />
+    <meta property="og:url" content="https://medgraph-analytics-v2.vercel.app/" />
+    <meta property="og:image" content="https://medgraph-analytics-v2.vercel.app/social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A compound and a disease joined by a dashed predicted link across the knowledge graph, with the counts: 22,634 entities, 562,106 relationships, 212,624 pairs scored." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
