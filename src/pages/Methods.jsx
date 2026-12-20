@@ -30,7 +30,7 @@ export default function Methods({ server }) {
         </p>
       </Card>
 
-      <Card title="The model" note="Random Forest over graph structure, trained on the recorded treatments" style={{ marginTop: 'var(--gap)' }}>
+      <Card title="The model" note="Random Forest over graph structure, trained on the recorded treatments">
         <table>
           <thead>
             <tr><th>Features</th><th className="num">ROC-AUC</th><th className="num">5-fold CV</th><th className="num">Accuracy</th><th className="num">Precision</th><th className="num">Recall</th><th className="num">F1</th></tr>
@@ -69,7 +69,7 @@ export default function Methods({ server }) {
         </table>
       </Card>
 
-      <Card title="Keeping the graph current" style={{ marginTop: 'var(--gap)' }}>
+      <Card title="Keeping the graph current">
         <p>
           Hetionet v1.0 was assembled in 2017. Rather than pretend that is still current, the tool lets you extend it:
           the <Link to="/sources">Add to the graph</Link> page pulls entities and relationships from the
@@ -89,7 +89,7 @@ export default function Methods({ server }) {
         </p>
       </Card>
 
-      <Card title="What this cannot tell you" style={{ marginTop: 'var(--gap)' }}>
+      <Card title="What this cannot tell you">
         <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--muted)', fontSize: 14.5, lineHeight: 1.65 }}>
           <li><b style={{ color: 'var(--ink)' }}>A score is a ranking, not a finding.</b> It says a pair resembles known treatments in graph structure. It is not evidence a drug works, and nothing here is medical advice.</li>
           <li><b style={{ color: 'var(--ink)' }}>Popularity leaks in.</b> Well-studied drugs and well-studied diseases have more edges, and the model can see that. Expect famous names near the top.</li>
@@ -99,7 +99,7 @@ export default function Methods({ server }) {
         </ul>
       </Card>
 
-      <Card title="Gemini key" note={server?.serverKey ? 'This deployment has its own key, so you do not need one.' : 'Needed only for the Ask page.'} style={{ marginTop: 'var(--gap)' }}>
+      <Card title="Gemini key" note={server?.serverKey ? 'This deployment has its own key, so you do not need one.' : 'Needed only for the Ask page.'}>
         <p style={{ fontSize: 14.5 }}>
           Answers and embeddings use {server?.models?.text ?? 'Gemini'} through Google AI Studio. Get a free key at{' '}
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a>.
@@ -114,7 +114,7 @@ export default function Methods({ server }) {
         {saved && <p className="note" style={{ marginTop: 8 }}>Saved in this browser.</p>}
       </Card>
 
-      <Card title="Credits" style={{ marginTop: 'var(--gap)' }}>
+      <Card title="Credits">
         <p style={{ fontSize: 14.5 }}>
           Graph data from <a href="https://het.io" target="_blank" rel="noreferrer">Hetionet</a> (Himmelstein et al., CC0).
           Built by Mian Afzal Saeed. Data built {g.meta.built}.

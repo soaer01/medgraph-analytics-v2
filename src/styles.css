@@ -58,7 +58,6 @@
    hover replays only the one under the pointer. */
 .routes {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap);
-  margin-top: var(--gap);
 }
 .route {
   display: block; padding: 15px 16px 16px; text-decoration: none; color: inherit;
@@ -521,6 +520,10 @@ tbody tr:focus-within .on-hover { opacity: 1; }
 
 /* Switching page redraws the content rather than sliding the whole frame. */
 .page-enter { animation: page .26s var(--ease) backwards; }
+/* The page stack owns the vertical rhythm. Every top-level block on a page is
+   spaced from the one above it by the same gap, so a block that appears or is
+   dismissed (the guide nudge) never leaves its neighbours touching. */
+.page-enter > * + * { margin-top: var(--gap); }
 @keyframes page { from { opacity: 0; transform: translateY(5px); } }
 
 /* ===================== marks ===================== */
@@ -630,7 +633,7 @@ kbd {
 .hint {
   display: flex; gap: 12px; align-items: flex-start;
   background: var(--primary-wash); border: 1px solid #BBD6DB;
-  border-radius: var(--radius); padding: 13px 15px; margin-bottom: var(--gap);
+  border-radius: var(--radius); padding: 13px 15px;
   animation: reveal .4s var(--ease) backwards;
 }
 .hint p { margin: 0; font-size: 14px; }

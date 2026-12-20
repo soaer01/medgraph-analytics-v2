@@ -85,7 +85,7 @@ export default function Dashboard() {
         </p>
       </Card>
 
-      <div className="grid cols-3" style={{ marginTop: 'var(--gap)' }}>
+      <div className="grid cols-3">
         <Stat label="Compounds" value={int(g.meta.compounds)} note={`${int(g.meta.knownPairs)} known treatments`} />
         <Stat label="Diseases" value={int(g.meta.diseases)} />
         <Stat label="Genes" value={int(g.meta.kindCounts.Gene)} note="92% of all nodes" />
@@ -94,7 +94,7 @@ export default function Dashboard() {
         <Stat label="Graph ready in" value={`${g.loadMs} ms`} note="static files, no server to wake" />
       </div>
 
-      <div className="grid cols-2" style={{ marginTop: 'var(--gap)' }}>
+      <div className="grid cols-2">
         <Card title="Most central entities" note="PageRank over the whole graph">
           <Bars data={hubs.map((n) => ({ label: n.name, value: n.value, href: `/explorer/${encodeURIComponent(n.id)}` }))} format={(v) => sci(v)} />
           <p className="note" style={{ marginTop: 10 }}>Central nodes join many parts of the graph, which is also what makes them easy for the model to score highly.</p>
@@ -104,7 +104,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <Card title="What is in the graph" note="Every relationship type, with how often it appears" style={{ marginTop: 'var(--gap)' }}>
+      <Card title="What is in the graph" note="Every relationship type, with how often it appears">
         <table>
           <thead><tr><th>Relationship</th><th>Code</th><th className="num">Edges</th><th style={{ width: '38%' }} /></tr></thead>
           <tbody>

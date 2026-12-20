@@ -101,7 +101,7 @@ export default function Ask({ server }) {
         <div ref={end} />
       </div>
 
-      <form className="row" style={{ marginTop: 'var(--gap)', gap: 8, flexWrap: 'nowrap' }}
+      <form className="row" style={{ gap: 8, flexWrap: 'nowrap' }}
         onSubmit={(e) => { e.preventDefault(); send(); }}>
         <input type="text" value={question} placeholder="Ask about a drug, a disease, or your documents"
           onChange={(e) => setQuestion(e.target.value)} disabled={needsKey} />

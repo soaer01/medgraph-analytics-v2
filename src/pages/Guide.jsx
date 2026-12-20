@@ -101,7 +101,7 @@ export default function Guide() {
         </p>
       </Card>
 
-      <div className="grid" style={{ gap: 12, marginTop: 'var(--gap)' }}>
+      <div className="grid" style={{ gap: 12 }}>
         {TASKS.map((task) => (
           <article className="task" key={task.title}>
             <span className="mark"><task.Mark size={21} /></span>
@@ -116,7 +116,7 @@ export default function Guide() {
         ))}
       </div>
 
-      <div className="grid cols-2" style={{ marginTop: 'var(--gap)' }}>
+      <div className="grid cols-2">
         <Card title="Getting around">
           <table>
             <tbody>
@@ -148,7 +148,7 @@ export default function Guide() {
         </Card>
       </div>
 
-      <Card title="Where things live" style={{ marginTop: 'var(--gap)' }}>
+      <Card title="Where things live">
         <table>
           <thead><tr><th style={{ width: 170 }}>Page</th><th>What it is for</th></tr></thead>
           <tbody>
