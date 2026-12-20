@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "data": "python build/build_data.py",
-    "test": "node test/chunk.test.mjs && node test/upstream.test.mjs"
+    "test": "node test/chunk.test.mjs && node test/upstream.test.mjs && node test/matching.test.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "^4.10.38",

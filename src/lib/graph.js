@@ -412,13 +412,26 @@ export function search(query, { kinds = null, limit = 20 } = {}) {
 }
 
 /** Names found inside free text, used to pull graph facts into an answer. */
+/**
+ * One spelling for matching, applied to both sides of the comparison.
+ *
+ * The question used to be stripped of punctuation while the entity names were
+ * not, so "how is crohn's disease treated?" became "crohn s disease" and never
+ * met "crohn's disease". Anything with an apostrophe, a comma or a slash in its
+ * name was invisible to the assistant, which then reported that the graph held
+ * nothing on it.
+ */
+export const forMatching = (s) => ` ${s.toLowerCase().replace(/[^a-z0-9+\-\s]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+
 export function mentionedNodes(text, { limit = 12 } = {}) {
   const g = graph();
-  const hay = ` ${text.toLowerCase().replace(/[^a-z0-9+\-\s]/g, ' ').replace(/\s+/g, ' ')} `;
+  const hay = forMatching(text);
+  // Normalised once per session; 22,634 names is too many to redo per question.
+  g.matchNames ??= Array.from({ length: g.n }, (_, i) => forMatching(g.lowerNames[i]).slice(1, -1));
   const found = [];
   for (let i = 0; i < g.n; i++) {
     if (g.kind[i] === KIND.GENE) continue; // 20,945 gene symbols match far too loosely
-    const name = g.lowerNames[i];
+    const name = g.matchNames[i];
     if (name.length < 5) continue;
     if (hay.includes(` ${name} `) || hay.includes(` ${name}s `)) found.push(i);
     if (found.length > 200) break;
