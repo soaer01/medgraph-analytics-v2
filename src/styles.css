@@ -156,7 +156,7 @@
 /* The lattice is drawn into a data URI, which cannot read a custom property,
    so the dark page gets its own stroke rather than a washed-out light one. */
 :root[data-theme="dark"] body {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='51.00' height='29.44' viewBox='0 0 51.00 29.44'%3E%3Cpath d='M17.00 14.72 8.50 29.44 -8.50 29.44 -17.00 14.72 -8.50 0.00 8.50 0.00ZM68.00 14.72 59.50 29.44 42.50 29.44 34.00 14.72 42.50 0.00 59.50 0.00ZM42.50 0.00 34.00 14.72 17.00 14.72 8.50 0.00 17.00 -14.72 34.00 -14.72ZM42.50 29.44 34.00 44.17 17.00 44.17 8.50 29.44 17.00 14.72 34.00 14.72Z' fill='none' stroke='%237FC6DC' stroke-opacity='.075' stroke-width='1'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='51.00' height='29.44' viewBox='0 0 51.00 29.44'%3E%3Cpath d='M17.00 14.72 8.50 29.44 -8.50 29.44 -17.00 14.72 -8.50 0.00 8.50 0.00ZM68.00 14.72 59.50 29.44 42.50 29.44 34.00 14.72 42.50 0.00 59.50 0.00ZM42.50 0.00 34.00 14.72 17.00 14.72 8.50 0.00 17.00 -14.72 34.00 -14.72ZM42.50 29.44 34.00 44.17 17.00 44.17 8.50 29.44 17.00 14.72 34.00 14.72Z' fill='none' stroke='%237FC6DC' stroke-opacity='.045' stroke-width='1'/%3E%3C/svg%3E");
 }
 
 :root[data-theme="dark"] .note.warn { color: var(--warn); }
@@ -180,7 +180,7 @@ body {
   margin: 0;
   /* A honeycomb, because an aromatic ring is the signature of a small molecule
      and because the graph itself is a lattice. Faint enough to read as texture. */
-  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='51.00' height='29.44' viewBox='0 0 51.00 29.44'%3E%3Cpath d='M17.00 14.72 8.50 29.44 -8.50 29.44 -17.00 14.72 -8.50 0.00 8.50 0.00ZM68.00 14.72 59.50 29.44 42.50 29.44 34.00 14.72 42.50 0.00 59.50 0.00ZM42.50 0.00 34.00 14.72 17.00 14.72 8.50 0.00 17.00 -14.72 34.00 -14.72ZM42.50 29.44 34.00 44.17 17.00 44.17 8.50 29.44 17.00 14.72 34.00 14.72Z' fill='none' stroke='%23184453' stroke-opacity='.075' stroke-width='1'/%3E%3C/svg%3E") center -6px;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='51.00' height='29.44' viewBox='0 0 51.00 29.44'%3E%3Cpath d='M17.00 14.72 8.50 29.44 -8.50 29.44 -17.00 14.72 -8.50 0.00 8.50 0.00ZM68.00 14.72 59.50 29.44 42.50 29.44 34.00 14.72 42.50 0.00 59.50 0.00ZM42.50 0.00 34.00 14.72 17.00 14.72 8.50 0.00 17.00 -14.72 34.00 -14.72ZM42.50 29.44 34.00 44.17 17.00 44.17 8.50 29.44 17.00 14.72 34.00 14.72Z' fill='none' stroke='%23184453' stroke-opacity='.045' stroke-width='1'/%3E%3C/svg%3E") center -6px;
   color: var(--ink);
   font: 400 15px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -782,4 +782,24 @@ button.cite:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
   .turn, .docs li { animation: none; }
   .answer.is-live > :last-child::after { animation: none; }
   .answer-draft, button.cite, .evidence-item { transition: none; }
+}
+
+/* ---------- the backdrop: a network turning slowly behind the page ---------- */
+.backdrop {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none;
+  /* Calmer where the page's own headings and text sit, fuller toward the open right side. */
+  -webkit-mask-image: linear-gradient(100deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,.75) 35%, #000 65%);
+          mask-image: linear-gradient(100deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,.75) 35%, #000 65%);
+}
+.shell { position: relative; z-index: 1; }
+@media print { .backdrop { display: none; } }
+/* Surfaces let the backdrop show through as soft depth. The text keeps a
+   near-solid ground: 88% of the surface colour, blurred, so contrast holds. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card, .turn, .library, .ask-start, .route, .rail, .composer {
+    background-color: color-mix(in srgb, var(--surface) 88%, transparent);
+    -webkit-backdrop-filter: blur(3px) saturate(1.1);
+            backdrop-filter: blur(3px) saturate(1.1);
+  }
+  .rail { background-color: color-mix(in srgb, var(--surface) 92%, transparent); }
 }

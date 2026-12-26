@@ -9,6 +9,7 @@ import Ask from './pages/Ask.jsx';
 import Methods from './pages/Methods.jsx';
 import Guide from './pages/Guide.jsx';
 import Sources from './pages/Sources.jsx';
+import Backdrop from './components/Backdrop.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import CommandPalette, { PaletteButton } from './components/CommandPalette.jsx';
 import ShortlistDrawer from './components/Shortlist.jsx';
@@ -76,6 +77,8 @@ export default function App() {
   }
 
   return (
+    <>
+    <Backdrop route={location.pathname} />
     <div className="shell">
       <aside className="rail">
         <div className="brand">
@@ -123,6 +126,7 @@ export default function App() {
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <ShortlistDrawer />
     </div>
+    </>
   );
 }
 
