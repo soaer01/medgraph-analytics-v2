@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { loadGraph } from './lib/graph.js';
 import { health } from './lib/api.js';
 import Dashboard from './pages/Dashboard.jsx';
@@ -31,6 +31,13 @@ export default function App() {
   const [state, setState] = useState({ phase: 'loading', progress: 0, file: '' });
   const [server, setServer] = useState(null);
   const [palette, setPalette] = useState(false);
+  const navigation = useNavigationType();
+
+  // A new page opens at its top. Going back is left to the browser, which
+  // returns the reader to where they were.
+  useEffect(() => {
+    if (navigation !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname, navigation]);
 
   useEffect(() => {
     loadGraph((progress, file) => setState((s) => ({ ...s, progress, file })))

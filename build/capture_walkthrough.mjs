@@ -336,46 +336,39 @@ function makeDriver(page, state) {
       }
       await sleep(250);
     },
-    /** Clicks a drawn node that is not the centre, to open a neighbour. */
-    async clickCanvasNode() {
-      const hit = await page.evaluate(() => {
+    /** Where the 3D view drew a neighbour: read from the view itself, so the pointer lands on one. */
+    async neighbourPoint(pick = 0) {
+      return page.evaluate((k) => {
         const c = document.querySelector('.net3d canvas');
-        if (!c) return null;
         const r = c.getBoundingClientRect();
-        // The layout spreads around the middle; a point out on the ring is a neighbour.
-        return { x: r.left + r.width * 0.70, y: r.top + r.height * 0.40, r };
-      });
-      if (!hit) throw new Error('No canvas');
-      // Hover across the ring until a label appears, then click there.
-      for (const [fx, fy] of [[0.70, 0.40], [0.66, 0.58], [0.34, 0.42], [0.50, 0.26], [0.74, 0.62],
-                              [0.28, 0.62], [0.58, 0.72], [0.42, 0.30], [0.80, 0.50], [0.20, 0.44]]) {
-        const p = await page.evaluate((a, b2) => {
-          const r = document.querySelector('.net3d canvas').getBoundingClientRect();
-          return { x: r.left + r.width * a, y: r.top + r.height * b2 };
-        }, fx, fy);
-        await glide(p.x, p.y);
-        await sleep(420);
-        const over = await page.evaluate(() => {
-          const tip = document.querySelector('.net3d-tip b');
-          if (!tip) return false;
-          // Not the centre: clicking that would only reopen the page it is already on.
-          return tip.textContent.trim() !== document.querySelector('h1')?.textContent.trim();
-        });
-        if (over) { await page.mouse.down(); await sleep(70); await page.mouse.up(); await sleep(300); return; }
-      }
-      throw new Error('No neighbour under the pointer');
+        const centre = document.querySelector('h1')?.textContent.trim();
+        const pts = (c.__points ?? [])
+          .filter((p) => p.node.name !== centre && p.sx > 40 && p.sx < r.width - 40 && p.sy > 40 && p.sy < r.height - 60)
+          .sort((a, b) => (a.node.kind === 'Gene') - (b.node.kind === 'Gene') || b.depth - a.depth);
+        const p = pts[Math.min(k, pts.length - 1)];
+        return p ? { x: r.left + p.sx, y: r.top + p.sy } : null;
+      }, pick);
     },
-    /** Hovers across the 3D view until a tooltip shows, and stays there. */
+    /** Hovers a neighbour so its tooltip and path home show. */
     async hoverCanvasNode() {
-      for (const [fx, fy] of [[0.62, 0.38], [0.36, 0.40], [0.70, 0.60], [0.30, 0.62], [0.50, 0.24], [0.80, 0.46], [0.22, 0.48], [0.56, 0.74]]) {
-        const p = await page.evaluate((a, b2) => {
-          const r = document.querySelector('.net3d canvas').getBoundingClientRect();
-          return { x: r.left + r.width * a, y: r.top + r.height * b2 };
-        }, fx, fy);
-        await glide(p.x, p.y);
-        await sleep(380);
-        if (await page.evaluate(() => !!document.querySelector('.net3d-tip'))) return;
-      }
+      const p = await d.neighbourPoint(1);
+      if (!p) return;
+      await page.mouse.move(p.x, p.y, { steps: 22 });
+      // The view drifts slowly; settle on the entity's current spot.
+      const q = await d.neighbourPoint(1);
+      if (q) await page.mouse.move(q.x, q.y, { steps: 4 });
+      await sleep(300);
+    },
+    /** Clicks a neighbour to open it. */
+    async clickCanvasNode() {
+      const p = await d.neighbourPoint(0);
+      if (!p) throw new Error('No neighbour drawn');
+      await page.mouse.move(p.x, p.y, { steps: 22 });
+      const q = await d.neighbourPoint(0);
+      await page.mouse.move(q.x, q.y, { steps: 3 });
+      await sleep(250);
+      await page.mouse.down(); await sleep(70); await page.mouse.up();
+      await sleep(300);
     },
     async scroll(dy) {
       for (let i = 0; i < 8; i++) {
