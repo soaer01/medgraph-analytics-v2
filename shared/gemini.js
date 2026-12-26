@@ -107,7 +107,22 @@ const CONFIG_FOR = { 'gemini-flash-latest': { thinkingConfig: { thinkingLevel: '
 // A model that refused for quota or load is skipped for a minute by this
 // instance, so the next question does not wait on the same refusal again.
 const resting = new Map();
-const rest = (model, status) => { if (status === 429 || status === 503) resting.set(model, Date.now() + 60000); };
+// Google says how long to wait in a RetryInfo detail ("retryDelay": "12s"); a
+// per-minute limit clears in seconds, a spent daily quota does not, so the rest
+// follows what it says rather than a fixed minute.
+export const retryDelayMs = (detail) => {
+  try {
+    const info = JSON.parse(detail)?.error?.details?.find((d) => String(d['@type']).endsWith('RetryInfo'));
+    const secs = parseFloat(info?.retryDelay);
+    return Number.isFinite(secs) ? secs * 1000 : null;
+  } catch { return null; }
+};
+const rest = (model, status, detail) => {
+  if (status !== 429 && status !== 503) return null;
+  const ms = retryDelayMs(detail) ?? (status === 429 ? 20000 : 15000);
+  resting.set(model, Date.now() + ms);
+  return ms;
+};
 const isResting = (model) => (resting.get(model) ?? 0) > Date.now();
 
 async function fallbackModels(key) {
@@ -163,7 +178,7 @@ async function generate(key, payload) {
       const r = await attempt(model);
       if (r.ok && r.body) return { response: r, model };
       last = { status: r.status, detail: await r.text().catch(() => '') };
-      rest(model, r.status);
+      last.retryMs = rest(model, r.status, last.detail);
     } catch (err) {
       last = { status: 504, detail: `${model} did not answer within ${ATTEMPT_MS / 1000}s (${err.message}).` };
     }
@@ -176,6 +191,11 @@ async function generate(key, payload) {
     const got = await run(TEXT_MODEL);
     if (got) return got;
     if (!RETRYABLE.has(last.status)) return { error: last };
+    // A limit that clears in a few seconds is worth waiting for: the usual
+    // model then answers in about a second, faster than any fallback would.
+    if (last.retryMs != null && last.retryMs <= 4000 && left() > last.retryMs + 4000) {
+      await wait(last.retryMs); resting.delete(TEXT_MODEL); continue;
+    }
     if (last.status === 429 || last.status === 503) break;
     if (left() > 4000) await wait(300);
   }

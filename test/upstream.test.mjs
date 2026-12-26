@@ -70,4 +70,12 @@ test('every fallback is a Gemini text model, not music, image or transcription',
   }
 });
 
+test("Google's retry delay sets how long a refusing model rests", async () => {
+  const { retryDelayMs } = await import('../shared/gemini.js');
+  const detail = JSON.stringify({ error: { code: 429, details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '12s' }] } });
+  assert.equal(retryDelayMs(detail), 12000);
+  assert.equal(retryDelayMs('not json'), null);
+  assert.equal(retryDelayMs(JSON.stringify({ error: { code: 503 } })), null);
+});
+
 console.log(`\n${passed} checks passed`);
