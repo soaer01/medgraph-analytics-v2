@@ -141,7 +141,7 @@ function Sources({ sources }) {
   return (
     <details open={open} onToggle={(e) => setOpen(e.target.open)} style={{ marginTop: 14, borderTop: '1px solid var(--rule)', paddingTop: 12 }}>
       <summary style={{ cursor: 'pointer', fontSize: 13.5, color: 'var(--muted)' }}>
-        {sources.length} pieces of evidence used
+        {sources.length} {sources.length === 1 ? 'piece' : 'pieces'} of evidence used
       </summary>
       <div className="grid" style={{ gap: 10, marginTop: 10 }}>
         {sources.map((s) => (
