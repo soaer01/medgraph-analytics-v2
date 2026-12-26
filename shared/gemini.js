@@ -7,7 +7,13 @@
 // say so. Probing the deployment found gemini-flash-latest answering the same
 // call in about 2s. The -latest aliases track Google's current generally
 // available build, so this does not go stale with the next release.
-export const TEXT_MODEL = 'gemini-flash-latest';
+// Probing the deployment on 26 Dec 2026 found gemini-flash-latest answering 429
+// (free-tier quota spent) or 503 (high demand), while gemini-flash-lite-latest,
+// Gemini 3.5 Flash-Lite, streamed a grounded three-sentence answer in about 1.6s
+// with no thinking step. Answers here are summaries of facts handed to the model
+// with markers, which the lite model does well, so it leads and the larger
+// model is the fallback rather than the other way round.
+export const TEXT_MODEL = 'gemini-flash-lite-latest';
 export const EMBED_MODEL = 'gemini-embedding-2'; // 3072 dimensions by default
 export const EMBED_DIMS = 768;                   // enough for passage search, 4x smaller to store
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -93,7 +99,16 @@ export async function usableModels(key) {
  * this keeps working after the next release. Anything not on this list is left
  * alone: picking by pattern once landed on a music model.
  */
-const FALLBACKS = ['gemini-pro-latest', 'gemini-flash-lite-latest', 'gemini-4-hydrogen'];
+// Pro is left out: on the free tier it is slower than the whole budget allows.
+// Flash is asked to think briefly, since a long think holds back the first word.
+const FALLBACKS = ['gemini-flash-latest', 'gemini-4-hydrogen'];
+const CONFIG_FOR = { 'gemini-flash-latest': { thinkingConfig: { thinkingLevel: 'low' } } };
+
+// A model that refused for quota or load is skipped for a minute by this
+// instance, so the next question does not wait on the same refusal again.
+const resting = new Map();
+const rest = (model, status) => { if (status === 429 || status === 503) resting.set(model, Date.now() + 60000); };
+const isResting = (model) => (resting.get(model) ?? 0) > Date.now();
 
 async function fallbackModels(key) {
   const have = new Set(await usableModels(key));
@@ -106,7 +121,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // A busy model can take 11s just to return its 503, so an attempt is given
 // long enough to read the refusal rather than abort it: a reported cause beats
 // a timeout. Two attempts and a fallback still fit inside the deadline.
-const ATTEMPT_MS = 9000;
+const ATTEMPT_MS = 7000;
 const DEADLINE_MS = 22000;  // the whole call, under the platform's own gateway timeout
 
 /**
@@ -134,7 +149,9 @@ async function generate(key, payload) {
       return await fetch(`${BASE}/${model}:streamGenerateContent?alt=sse`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(CONFIG_FOR[model]
+          ? { ...payload, generationConfig: { ...payload.generationConfig, ...CONFIG_FOR[model] } }
+          : payload),
         signal: abort.signal,
       });
     } finally { clearTimeout(timer); }
@@ -146,25 +163,35 @@ async function generate(key, payload) {
       const r = await attempt(model);
       if (r.ok && r.body) return { response: r, model };
       last = { status: r.status, detail: await r.text().catch(() => '') };
+      rest(model, r.status);
     } catch (err) {
       last = { status: 504, detail: `${model} did not answer within ${ATTEMPT_MS / 1000}s (${err.message}).` };
     }
     return null;
   };
 
-  for (let i = 0; i < 2 && left() > 3000; i++) {
+  // The usual model, and once more only if it was merely slow or briefly busy:
+  // a spent quota (429) will not clear in 300ms, so it goes straight on.
+  for (let i = 0; i < 2 && left() > 3000 && !isResting(TEXT_MODEL); i++) {
     const got = await run(TEXT_MODEL);
     if (got) return got;
     if (!RETRYABLE.has(last.status)) return { error: last };
+    if (last.status === 429 || last.status === 503) break;
     if (left() > 4000) await wait(300);
   }
 
   for (const model of await fallbackModels(key)) {
     if (left() < 3000) break;
+    if (isResting(model)) continue;
     const got = await run(model);
     if (got) return got;
   }
 
+  // Everything was resting: try the usual model once rather than fail unasked.
+  if (!last && left() > 3000) {
+    const got = await run(TEXT_MODEL);
+    if (got) return got;
+  }
   return { error: last ?? { status: 503, detail: '' } };
 }
 

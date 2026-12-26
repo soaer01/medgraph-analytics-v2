@@ -7,6 +7,7 @@
  */
 
 import * as overlay from './overlay.js';
+import { findMentions } from './match.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 const url = (f) => `${BASE}data/${f}`;
@@ -421,23 +422,56 @@ export function search(query, { kinds = null, limit = 20 } = {}) {
  * name was invisible to the assistant, which then reported that the graph held
  * nothing on it.
  */
-export const forMatching = (s) => ` ${s.toLowerCase().replace(/[^a-z0-9+\-\s]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+export const forMatching = (s) => ` ${s.toLowerCase().replace(/['\u2019]s\b/g, 's').replace(/[^a-z0-9+\-\s]/g, ' ').replace(/\s+/g, ' ').trim()} `;
+// Possessives fold into the word ("alzheimer's" -> "alzheimers") so the way people
+// usually type a disease name meets the way Hetionet stores it.
 
-export function mentionedNodes(text, { limit = 12 } = {}) {
+/**
+ * Lookup tables built once per session: every compound and disease name, its
+ * words, and every gene symbol. Rebuilt when entities are added to the graph.
+ */
+function nameIndex() {
   const g = graph();
-  const hay = forMatching(text);
-  // Normalised once per session; 22,634 names is too many to redo per question.
-  g.matchNames ??= Array.from({ length: g.n }, (_, i) => forMatching(g.lowerNames[i]).slice(1, -1));
-  const found = [];
+  const added = overlay.addedNodes();
+  if (g.nameIndex && g.nameIndex.added === added.length) return g.nameIndex;
+  const exact = new Map();   // normalised full name -> indices
+  const named = [];          // compounds, diseases and added entities, for prefix and fuzzy matching
+  const symbols = new Map(); // gene symbol, lower case -> index
+  const put = (key, i) => { if (!exact.has(key)) exact.set(key, []); exact.get(key).push(i); };
   for (let i = 0; i < g.n; i++) {
-    if (g.kind[i] === KIND.GENE) continue; // 20,945 gene symbols match far too loosely
-    const name = g.matchNames[i];
-    if (name.length < 5) continue;
-    if (hay.includes(` ${name} `) || hay.includes(` ${name}s `)) found.push(i);
-    if (found.length > 200) break;
+    const name = forMatching(g.lowerNames[i]).trim();
+    if (g.kind[i] === KIND.GENE) { symbols.set(name, i); continue; }
+    put(name, i); named.push({ i, name });
   }
-  found.sort((a, b) => g.pagerank[b] - g.pagerank[a]);
-  return found.slice(0, limit).map(node);
+  for (const a of added) {
+    const name = forMatching(a.name).trim();
+    if (a.kind === 'Gene') symbols.set(name, a.index); else { put(name, a.index); named.push({ i: a.index, name }); }
+  }
+  g.nameIndex = { exact, named, symbols, added: added.length };
+  return g.nameIndex;
+}
+
+const pagerankOf = (i) => (i < graph().n ? graph().pagerank[i] : 0);
+
+/**
+ * Entities named in free text, each with how it was recognised.
+ *
+ * The first version only found a name spelled exactly as Hetionet spells it,
+ * left out every gene, and ignored entities added through the intake page, so
+ * "docetaxcel", "TP53" and "type 2 diabetes" all came back empty and the
+ * assistant reported that the graph knew nothing about them. Matching now runs
+ * in four passes, cheapest first: exact names, gene symbols, a name the text
+ * starts (type 2 diabetes for type 2 diabetes mellitus), and a near spelling.
+ * A correction is reported in `matchedAs` so the answer can say how it read
+ * the question rather than silently answering a different one.
+ */
+export function mentionedNodes(text, { limit = 12 } = {}) {
+  const found = findMentions(text, nameIndex(), forMatching);
+  return [...found.entries()]
+    .sort((a, b) => pagerankOf(b[0]) - pagerankOf(a[0]))
+    .slice(0, limit)
+    .map(([i, m]) => ({ ...node(i), how: m.how, matchedAs: m.matchedAs }))
+    .filter((n) => n.name);
 }
 
 export const topBy = (metric, { kinds = null, limit = 20 } = {}) => {

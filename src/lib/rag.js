@@ -130,22 +130,31 @@ export async function retrieveGraphFacts(question, k = 6) {
   const hits = mentionedNodes(question, { limit: 4 });
   const facts = [];
 
-  for (const n of hits) {
-    const edges = await neighbours(n.index);
+  // Every named entity's edges are read at once rather than one after another.
+  const edgeLists = await Promise.all(hits.map((n) => neighbours(n.index)));
+
+  for (const [h, n] of hits.entries()) {
+    const edges = edgeLists[h];
     const byKind = { Compound: [], Disease: [], Gene: [] };
-    for (const e of edges.slice(0, 4000)) byKind[KIND_NAME[g.kind[e.other]]].push(e);
+    for (const e of edges.slice(0, 4000)) byKind[e.other < g.n ? KIND_NAME[g.kind[e.other]] : (node(e.other)?.kind ?? 'Gene')]?.push(e);
+    const byRelation = new Map();
+    for (const e of edges) { const l = metaedgeLabel(e.metaedge); byRelation.set(l, (byRelation.get(l) ?? 0) + 1); }
+    const relations = [...byRelation.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
+      .map(([l, c]) => `${c} ${l}`).join('; ');
     const headline = [
-      `${n.name} (${n.id}) is a ${n.kind.toLowerCase()} with ${n.degree.toLocaleString()} edges in Hetionet`,
-      `PageRank ${n.pagerank.toFixed(3)}, in community ${n.louvain}`,
-    ].join('. ');
+      (n.how === 'spelling' || n.how === 'start') && `The question's "${n.matchedAs}" was read as ${n.name}, the closest name in the graph`,
+      `${n.name} (${n.id}) is a ${n.kind.toLowerCase()} with ${(n.degree ?? edges.length).toLocaleString()} edges${n.index >= g.n ? ', added to the graph from an outside source' : ' in Hetionet'}`,
+      n.index < g.n && `PageRank ${n.pagerank.toFixed(3)}, in community ${n.louvain}`,
+      relations && `Its relationships by type: ${relations}`,
+    ].filter(Boolean).join('. ');
 
     const sample = (list, label) => {
       if (!list.length) return null;
       const names = list
         .slice()
-        .sort((a, b) => g.pagerank[b.other] - g.pagerank[a.other])
+        .sort((a, b) => (g.pagerank[b.other] ?? 0) - (g.pagerank[a.other] ?? 0))
         .slice(0, 8)
-        .map((e) => `${g.names[e.other]} (${metaedgeLabel(e.metaedge)})`);
+        .map((e) => `${g.names[e.other] ?? node(e.other)?.name} (${metaedgeLabel(e.metaedge)})`);
       return `${list.length} ${label} links, strongest: ${names.join(', ')}`;
     };
 
@@ -184,6 +193,15 @@ export async function retrieveGraphFacts(question, k = 6) {
         node: compound,
       });
     }
+  }
+  if (!hits.length) {
+    facts.push({
+      title: 'No entity matched',
+      text: `No compound, disease or gene named in the question was found among the graph's ${g.n.toLocaleString()} entities, `
+        + `even allowing for small spelling mistakes. Hetionet (2017) covers 1,552 approved compounds, 137 diseases and 20,945 genes; `
+        + `a drug missing here can be added from Open Targets on the Add to the graph page.`,
+      node: null,
+    });
   }
   return facts.slice(0, k);
 }
