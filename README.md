@@ -10,7 +10,7 @@ Rank new uses for existing drugs across a biomedical knowledge graph, and ask qu
 
 ## A tour
 
-[**Watch the walkthrough**](public/walkthrough.mp4) — two and a half minutes, recorded in the running app with subtitles on every step: reading a candidate, filtering the ranking to one disease, turning a neighbourhood in three dimensions, fetching an entity from Open Targets, importing a CSV, and asking a question answered from documents and the graph together. Every click in it actually happened; nothing is staged.
+[**Watch the walkthrough**](public/walkthrough.mp4) — three minutes, recorded in the running app with subtitles on every step: the network behind every page finding a candidate, reading and ranking pairs, reaching two hops out in three dimensions with genes switched off, fetching an entity from Open Targets, importing a CSV, and asking a question that takes a second pass, with every claim's marker opening its source. Every click in it actually happened; nothing is staged.
 
 It is built from the running app rather than shot by hand, so it can be rebuilt whenever the interface changes:
 

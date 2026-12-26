@@ -3,111 +3,136 @@ WEBVTT
 NOTE Written by build/make_walkthrough_video.py from the recorded take.
 
 1
-00:00:05.705 --> 00:00:08.916
+00:00:06.398 --> 00:00:13.801
+<b>A network behind every page</b>
+Compounds, genes and diseases drift in depth behind the content. Every few seconds a drug sends a pulse through its genes to a disease it was never linked to, and a dashed candidate link draws in, labelled with one of the model's real top candidates.
+
+2
+00:00:13.801 --> 00:00:17.012
 <b>Reading one candidate</b>
 The overview opens on a single drug and disease pair, read out in full rather than buried in a table.
 
-2
-00:00:08.916 --> 00:00:15.755
+3
+00:00:17.012 --> 00:00:23.851
 <b>Stepping through the shortlist</b>
 The arrows move through the top twelve. Watch the dial: two pairs can score almost the same and rest on very different evidence.
 
-3
-00:00:15.755 --> 00:00:19.370
+4
+00:00:23.852 --> 00:00:27.455
 <b>Keeping one for later</b>
 Saving a pair puts it in the shortlist drawer, which follows you across the pages.
 
-4
-00:00:19.370 --> 00:00:23.572
+5
+00:00:27.455 --> 00:00:31.578
 <b>Ranking every pair</b>
 Repurposing scores every compound against every disease. All two hundred thousand of them are already scored, so nothing is computed while you wait.
 
-5
-00:00:23.572 --> 00:00:31.654
+6
+00:00:31.578 --> 00:00:39.112
 <b>Filtering to one disease</b>
 Type a disease and pick it from the list to see its own ranking.
 
-6
-00:00:31.654 --> 00:00:36.835
+7
+00:00:39.112 --> 00:00:44.101
 <b>Raising the floor</b>
 The slider drops everything below a score you choose, and the table re-ranks as it moves.
 
-7
-00:00:36.835 --> 00:00:40.681
+8
+00:00:44.101 --> 00:00:47.798
 <b>Paging through the ranking</b>
 The pager says where you are in the whole ranking, not just on this screen.
 
-8
-00:00:40.681 --> 00:00:49.670
+9
+00:00:47.799 --> 00:00:56.614
 <b>What a score rests on</b>
 Opening a pair shows the genes linked to both ends, and the features the model actually used. That is evidence you can check, rather than a number to trust.
 
-9
-00:00:49.670 --> 00:00:54.506
+10
+00:00:56.614 --> 00:01:01.315
 <b>Reading a neighbourhood</b>
 The graph explorer opens on one entity so there is something to read straight away.
 
-10
-00:00:54.506 --> 00:01:03.647
+11
+00:01:01.315 --> 00:01:08.959
 <b>Turning it in three dimensions</b>
 A flat drawing stacks unrelated entities on top of each other. Dragging turns the layout, so a crossing stops looking like a connection.
 
-11
-00:01:03.647 --> 00:01:08.397
+12
+00:01:08.959 --> 00:01:13.077
 <b>Zooming in</b>
 The wheel zooms the graph alone. The page behind it stays put.
 
-12
-00:01:08.397 --> 00:01:13.912
-<b>Showing more neighbours</b>
-An entity can have hundreds of edges. The selector decides how many are drawn, ranked by centrality, and the pager walks through the rest.
-
 13
-00:01:13.912 --> 00:01:20.951
+00:01:13.077 --> 00:01:17.943
+<b>Reaching further out</b>
+Reach sets how far the neighbourhood goes. At two hops the entities settle into shells: one hop on the inner ring, two on the outer, so distance from the centre means something.
+
+14
+00:01:17.943 --> 00:01:22.991
+<b>Showing one kind at a time</b>
+Each kind has its own switch. With genes off, a disease reached through a gene still appears, joined by a dashed line that names the gene it went through.
+
+15
+00:01:22.991 --> 00:01:32.706
+<b>The path home</b>
+Hovering an entity lights the route it takes back to the centre, link by link.
+
+16
+00:01:32.706 --> 00:01:37.310
 <b>Following a connection</b>
 Clicking any entity opens it, and the neighbourhood re-forms around the new centre.
 
-14
-00:01:20.951 --> 00:01:30.341
+17
+00:01:37.310 --> 00:01:46.398
 <b>Adding to the graph</b>
 The snapshot is from 2017, so anything approved since is missing. Open Targets and STRING fill that in, live.
 
-15
-00:01:30.341 --> 00:01:35.974
+18
+00:01:46.398 --> 00:01:52.005
 <b>Fetching one entity</b>
 Searching Open Targets by name, then pulling everything it records for that drug.
 
-16
-00:01:35.974 --> 00:01:40.570
+19
+00:01:52.005 --> 00:01:56.779
 <b>Reading the parcel before keeping it</b>
 Seventy-five relationships arrive, and ten of them touch entities the graph already has. That overlap is where new material ties in. Nothing is written until you keep it.
 
-17
-00:01:40.570 --> 00:01:48.403
+20
+00:01:56.779 --> 00:02:03.971
 <b>Or a table of your own</b>
 A CSV works too, for data in no public database. There is a sample to try.
 
-18
-00:01:48.403 --> 00:01:57.279
-<b>Your own reading</b>
-Papers and notes are split and embedded in this browser. A sample note is there so the flow can be tried without finding a file first.
+21
+00:02:03.971 --> 00:02:12.801
+<b>Documents sit beside the questions</b>
+Ask keeps your papers and notes in a panel next to the conversation. A sample note is there so the flow can be tried without finding a file first.
 
-19
-00:01:57.279 --> 00:02:10.072
+22
+00:02:12.801 --> 00:02:23.693
 <b>Asking across both at once</b>
 A question is answered from your documents and from the graph together.
 
-20
-00:02:10.072 --> 00:02:23.374
-<b>Every claim carries a marker</b>
-Each statement is tagged back to the passage or graph fact it came from, so an answer can be checked line by line.
+23
+00:02:23.693 --> 00:02:28.167
+<b>A second pass when it is needed</b>
+A question about how two things connect gets more evidence: what they share in the graph and the model's score for the pair. A second call then writes the final answer from all of it.
 
-21
-00:02:23.374 --> 00:02:28.605
+24
+00:02:28.167 --> 00:02:36.736
+<b>Every claim carries a marker</b>
+Each marker is a button. Clicking one opens the evidence it points at and highlights that entry.
+
+25
+00:02:36.737 --> 00:02:40.542
 <b>Switching to the dark theme</b>
 The theme is chosen rather than inverted, and it holds across every page.
 
-22
-00:02:28.605 --> 00:02:34.146
+26
+00:02:40.542 --> 00:02:49.480
 <b>The guide lists every task</b>
 Five things people come here to do, each with its steps and a sample to try. Methods sets out the model, its scores, and what it cannot tell you.
+
+27
+00:02:49.480 --> 00:02:58.427
+<b>The network, in the dark</b>
+Back on the overview, the backdrop carries on in the dark theme, turning with each change of page.
