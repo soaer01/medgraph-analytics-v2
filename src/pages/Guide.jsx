@@ -87,7 +87,7 @@ export default function Guide() {
         </p>
       </div>
 
-      <Card title="Watch it first, if you prefer" note="Two and a half minutes, recorded in the app, covering every task with the sample data">
+      <Card title="Watch it first, if you prefer" note="Three minutes, recorded in the app, covering every task with the sample data">
         <video
           controls preload="metadata"
           style={{
