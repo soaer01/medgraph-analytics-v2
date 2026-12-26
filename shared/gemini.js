@@ -222,7 +222,7 @@ export async function streamAnswer(request) {
 
   let body;
   try { body = await request.json(); } catch { return json({ error: 'Expected a JSON body.' }, 400); }
-  const { question, context = [], history = [], temperature = 0.2 } = body;
+  const { question, context = [], history = [], temperature = 0.2, draft = null } = body;
   if (!question || typeof question !== 'string') return json({ error: 'Ask a question.' }, 400);
   if (question.length > 4000) return json({ error: 'That question is too long.' }, 400);
 
@@ -230,7 +230,7 @@ export async function streamAnswer(request) {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [
       ...history.slice(-6).map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: String(m.text).slice(0, 4000) }] })),
-      { role: 'user', parts: [{ text: buildPrompt(question, context) }] },
+      { role: 'user', parts: [{ text: buildPrompt(question, context, typeof draft === 'string' ? draft.slice(0, 6000) : null) }] },
     ],
     generationConfig: { temperature, maxOutputTokens: 1600 },
     // This is a biomedical research tool: questions name diseases, drugs and
@@ -366,9 +366,23 @@ Rules:
 - Cite every claim with the markers given in the evidence, like [D2] for a document passage or [G4] for a graph fact. Put the marker right after the sentence it supports.
 - Graph edges are associations in a database, not clinical findings. A model score is a ranking from graph structure alone; it is not evidence that a drug works.
 - Never give medical advice or suggest anyone take a drug. If asked, say the tool is for research only.
-- Be specific and brief. Prefer a short paragraph or a tight list over a long essay.`;
+- Be specific and brief. Prefer a short paragraph or a tight list over a long essay.
 
-function buildPrompt(question, context) {
+Format, in Markdown:
+- Open with one or two sentences that answer the question directly.
+- Use "- " bullets for lists of entities or relationships, one item per line, and **bold** only for the names of entities the answer is about.
+- Use a "### " heading only when the answer has two or more distinct parts.
+- No tables, no code blocks, no horizontal rules.
+- Write markers exactly as given, like [G1] or [D2]; for two sources write [G1][D2].`;
+
+function buildPrompt(question, context, draft = null) {
+  if (draft && context.length) {
+    const blocks = context.map((c) => `[${c.marker}] ${c.source}\n${c.text}`).join('\n\n');
+    return `Evidence:\n\n${blocks}\n\n---\nQuestion: ${question}\n\n`
+      + `A first answer was written from part of this evidence:\n\n<first-answer>\n${draft}\n</first-answer>\n\n`
+      + 'More evidence has been added since. Write the final answer: keep what the evidence supports, correct or remove what it does not, '
+      + 'and add what the new evidence shows. Cite each claim with its marker. Do not mention the first answer or that there were two passes.';
+  }
   if (!context.length) {
     return `No evidence was retrieved for this question.\n\nQuestion: ${question}\n\nSay that nothing relevant was found, and suggest what the user could upload or look up instead.`;
   }

@@ -32,10 +32,10 @@ export async function embed(texts, kind = 'passage') {
 }
 
 /** Stream an answer, handing each piece of text to `onText` as it arrives. */
-export async function ask({ question, context, history }, onText, signal) {
+export async function ask({ question, context, history, draft = null }, onText, signal) {
   const r = await fetch('/api/chat', {
     method: 'POST', headers: headers(), signal,
-    body: JSON.stringify({ question, context, history }),
+    body: JSON.stringify({ question, context, history, draft }),
   });
   if (!r.ok) {
     const data = await r.json().catch(() => ({}));

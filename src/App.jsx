@@ -5,7 +5,6 @@ import { health } from './lib/api.js';
 import Dashboard from './pages/Dashboard.jsx';
 import Explorer from './pages/Explorer.jsx';
 import Predictions from './pages/Predictions.jsx';
-import Documents from './pages/Documents.jsx';
 import Ask from './pages/Ask.jsx';
 import Methods from './pages/Methods.jsx';
 import Guide from './pages/Guide.jsx';
@@ -13,7 +12,7 @@ import Sources from './pages/Sources.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import CommandPalette, { PaletteButton } from './components/CommandPalette.jsx';
 import ShortlistDrawer from './components/Shortlist.jsx';
-import { Flask, Guide as GuideMark, Intake, Lattice, Page, Query, Rank, Readout, Sun, Moon } from './components/symbols.jsx';
+import { Flask, Guide as GuideMark, Intake, Lattice, Query, Rank, Readout, Sun, Moon } from './components/symbols.jsx';
 import { onTheme, setTheme, theme } from './lib/theme.js';
 
 const NAV = [
@@ -21,8 +20,7 @@ const NAV = [
   { to: '/predictions', label: 'Repurposing', Mark: Rank },
   { to: '/explorer', label: 'Graph explorer', Mark: Lattice },
   { to: '/sources', label: 'Add to the graph', Mark: Intake },
-  { to: '/documents', label: 'Documents', Mark: Page },
-  { to: '/ask', label: 'Ask', Mark: Query },
+  { to: '/ask', label: 'Ask and documents', Mark: Query },
   { to: '/guide', label: 'Guide', Mark: GuideMark },
   { to: '/methods', label: 'Methods', Mark: Flask },
 ];
@@ -111,7 +109,8 @@ export default function App() {
             <Route path="/predictions" element={<Predictions />} />
             <Route path="/explorer" element={<Explorer />} />
             <Route path="/explorer/:id" element={<Explorer />} />
-            <Route path="/documents" element={<Documents />} />
+            {/* Documents now live beside the conversation; old links still land there. */}
+            <Route path="/documents" element={<Navigate to="/ask" replace />} />
             <Route path="/ask" element={<Ask server={server} />} />
             <Route path="/sources" element={<Sources />} />
             <Route path="/guide" element={<Guide />} />

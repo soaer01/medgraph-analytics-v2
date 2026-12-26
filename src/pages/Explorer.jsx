@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { graph, nodeById, egoGraph, egoLinks, neighbours, metaedgeLabel, rankPairs, KIND, KIND_NAME } from '../lib/graph.js';
+import { graph, nodeById, hopGraph, egoLinks, neighbours, metaedgeLabel, rankPairs, KIND, KIND_NAME } from '../lib/graph.js';
 import { Card, NodeLink, KindTag, Empty, Loading, Score, Pager } from '../components/ui.jsx';
 import { KindMark } from '../components/symbols.jsx';
 import Search from '../components/Search.jsx';
@@ -34,26 +34,40 @@ export default function Explorer() {
   const [edges, setEdges] = useState(null);
   const [size, setSize] = useState(35);
   const [page, setPage] = useState(0);
-  const [kinds, setKinds] = useState(null);
+  const [loading, setLoading] = useState(false);
+  // Which kinds are drawn. All three on means no filter.
+  const [shown, setShown] = useState(() => new Set([KIND.COMPOUND, KIND.DISEASE, KIND.GENE]));
+  const kinds = shown.size === 3 ? null : [...shown].sort();
+  const kindKey = kinds ? kinds.join(',') : 'all';
+  const [hops, setHops] = useState(() => Number(localStorage.getItem('medgraph.hops') ?? 1));
+  const pickHops = (h) => { setHops(h); localStorage.setItem('medgraph.hops', String(h)); };
+  const toggleKind = (k) => setShown((s) => {
+    const next = new Set(s);
+    if (next.has(k)) { if (next.size > 1) next.delete(k); } else next.add(k);
+    return next;
+  });
   const [dim, setDim] = useState(() => localStorage.getItem('medgraph.dim') ?? '3d');
   const pickDim = (d) => { setDim(d); localStorage.setItem('medgraph.dim', d); };
 
   // A different entity, filter or page size means a different ranking, so start again at the top of it.
-  useEffect(() => { setPage(0); }, [node?.index, size, kinds]);
+  useEffect(() => { setPage(0); }, [node?.index, size, kindKey, hops]);
 
   useEffect(() => {
     if (!node) { setEgo(null); setEdges(null); return; }
     let live = true;
-    setEgo(null);
-    // Draw on the first request, then fill in the links between neighbours.
-    egoGraph(node.index, { limit: size, offset: page * size, kinds }).then((d) => {
+    // The previous picture stays up while the next one is read, so changing
+    // the depth or a filter morphs the view instead of blanking it.
+    setLoading(true);
+    hopGraph(node.index, { hops, kinds, limit: size, offset: page * size }).then((d) => {
       if (!live) return;
       setEgo(d);
-      egoLinks(d).then((full) => live && setEgo(full));
+      setLoading(false);
+      // At one hop, fill in the links among the neighbours once they arrive.
+      if (hops === 1) egoLinks(d).then((full) => live && setEgo(full));
     });
     neighbours(node.index).then((e) => live && setEdges(e));
     return () => { live = false; };
-  }, [node?.index, size, page, kinds]);
+  }, [node?.index, size, page, kindKey, hops]);
 
   const ranking = useMemo(() => {
     if (!node) return null;
@@ -101,29 +115,52 @@ export default function Explorer() {
           title="Neighbourhood"
           note={ego ? neighbourhoodNote(ego) : 'Reading the graph'}
           right={
-            <div className="row" style={{ gap: 8 }}>
-              <div className="seg">
+            <div>
+              <div className="seg" role="group" aria-label="View">
                 {[['2d', 'Flat'], ['3d', 'Depth']].map(([v, l]) => (
                   <button key={v} aria-pressed={dim === v} onClick={() => pickDim(v)}>{l}</button>
                 ))}
               </div>
-              <div className="seg">
-                {[[null, 'All'], [[KIND.COMPOUND, KIND.DISEASE], 'Drugs and diseases']].map(([v, l]) => (
-                  <button key={l} aria-pressed={JSON.stringify(kinds) === JSON.stringify(v)} onClick={() => setKinds(v)}>{l}</button>
-                ))}
-              </div>
-              <select value={size} onChange={(e) => setSize(Number(e.target.value))} style={{ width: 78 }} aria-label="Neighbours shown">
-                {[15, 25, 35, 60].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
             </div>
           }
         >
+          <div className="graph-tools">
+            <div className="tool">
+              <span className="tool-label" id="hops-label">Reach</span>
+              <div className="seg hops" role="group" aria-labelledby="hops-label">
+                {[1, 2, 3].map((h) => (
+                  <button key={h} aria-pressed={hops === h} onClick={() => pickHops(h)}>
+                    <HopGlyph hops={h} />{h === 1 ? '1 hop' : `${h} hops`}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="tool">
+              <span className="tool-label" id="kinds-label">Show</span>
+              <div className="kind-toggles" role="group" aria-labelledby="kinds-label">
+                {[[KIND.COMPOUND, 'Compound', 'Drugs'], [KIND.DISEASE, 'Disease', 'Diseases'], [KIND.GENE, 'Gene', 'Genes']].map(([k, kind, label]) => (
+                  <button key={k} className="kind-toggle" data-kind={kind} aria-pressed={shown.has(k)}
+                    title={shown.has(k) && shown.size === 1 ? 'At least one kind stays on' : undefined}
+                    onClick={() => toggleKind(k)}>
+                    <KindMark kind={kind} size={14} />{label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="tool">
+              <span className="tool-label">First ring</span>
+              <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Entities on the first ring">
+                {[15, 25, 35, 60].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            {loading && ego && <span className="tool-busy"><span className="spin" /> Reading {hops > 1 ? `${hops} hops` : 'the graph'}</span>}
+          </div>
           {ego ? (
             ego.nodes.length > 1
               ? (dim === '3d'
-                  ? <Network3D data={ego} centre={node.index} height={460} onSelect={(n) => navigate(`/explorer/${encodeURIComponent(n.id)}`)} />
-                  : <NetworkView data={ego} centre={node.index} onSelect={(n) => n.index !== node.index && navigate(`/explorer/${encodeURIComponent(n.id)}`)} />)
-              : <Empty title="Nothing connects here with that filter">Switch the filter back to All.</Empty>
+                  ? <Network3D data={ego} centre={ego.centre} height={460} onSelect={(n) => navigate(`/explorer/${encodeURIComponent(n.id)}`)} />
+                  : <NetworkView data={ego} centre={ego.centre} onSelect={(n) => n.index !== node.index && navigate(`/explorer/${encodeURIComponent(n.id)}`)} />)
+              : <Empty title="Nothing of that kind within reach">Turn another kind on, or reach further out.</Empty>
           ) : <Loading what="Laying out the neighbourhood" />}
 
           {ego && (
@@ -249,8 +286,25 @@ function StartingPoints() {
  */
 function neighbourhoodNote(ego) {
   const links = `${int(ego.linksBetweenNeighbours)} links among them`;
+  if (ego.hops > 1) {
+    const rings = ego.perHop.slice(1, ego.hops + 1).map((n, h) => `${int(n)} at ${h + 1} ${h ? 'hops' : 'hop'}`).join(', ');
+    return `${rings}, with ${links}. The first ring is ${int(ego.rank.from)}\u2013${int(ego.rank.to)} of ${int(ego.total)} by centrality.`;
+  }
   if (ego.total <= ego.picked.length) return `All ${int(ego.total)} connected entities, with ${links}`;
   return `${int(ego.rank.from)}\u2013${int(ego.rank.to)} of ${int(ego.total)} connected entities, most central first, with ${links}`;
+}
+
+/** A small mark for the depth buttons: the centre and the rings it reaches. */
+function HopGlyph({ hops }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ marginRight: 6 }}>
+      {[1, 2, 3].map((h) => (
+        <circle key={h} cx="8" cy="8" r={h * 2.4} fill="none" stroke="currentColor"
+          strokeWidth="1.1" opacity={h <= hops ? 0.9 : 0.22} strokeDasharray={h <= hops ? undefined : '1.5 1.5'} />
+      ))}
+      <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+    </svg>
+  );
 }
 
 function tally(edges, g) {

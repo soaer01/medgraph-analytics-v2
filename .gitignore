@@ -10,3 +10,4 @@ dist/
 build/walkthrough/frames/
 build/walkthrough/check/
 build/showcase/
+test/.answer.bundle.cjs

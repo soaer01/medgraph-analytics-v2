@@ -57,7 +57,7 @@ const TASKS = [
     title: 'Ask questions about your own papers',
     blurb: 'Bring a paper in and have it answered against the graph at the same time.',
     steps: [
-      <>Add files on <Link to="/documents">Documents</Link>. They are split, embedded and kept in this browser.</>,
+      <>Drop files into the documents panel on <Link to="/ask">Ask</Link>. They are split, embedded and kept in this browser.</>,
       <>Ask on <Link to="/ask">Ask</Link>. Passages from your files and facts from the graph are both retrieved.</>,
       <>Every claim carries a marker. Open the evidence below the answer and check it.</>,
     ],
@@ -166,7 +166,7 @@ export default function Guide() {
               [Rank, 'Repurposing', '/predictions', 'Every pair. Filter to one drug or disease, set a floor, and open any pair for its evidence.'],
               [Lattice, 'Graph explorer', '/explorer', 'Any entity: its neighbourhood in flat or three-dimensional view, its measures, and the model\u2019s top scores for it.'],
               [Intake, 'Add to the graph', '/sources', 'Pull entities and relationships from Open Targets into the network, after reading what they bring.'],
-              [Page, 'Documents', '/documents', 'Papers and notes you add. Their text stays in this browser.'],
+              [Page, 'Documents', '/ask', 'Papers and notes you add, beside the questions. Their text stays in this browser.'],
               [Query, 'Ask', '/ask', 'Questions answered from your documents and the graph together, with citations.'],
               [Flask, 'Methods', '/methods', 'The data, the model\u2019s scores, what it cannot tell you, and the Gemini key.'],
             ].map(([Mark, name, to, what]) => (

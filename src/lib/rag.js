@@ -9,7 +9,7 @@ import { embed } from './api.js';
 import { allChunks, putChunks, putDocument } from './store.js';
 import {
   graph, node, neighbours, mentionedNodes, metaedgeLabel,
-  probability, isKnown, rankPairs, KIND, KIND_NAME,
+  probability, isKnown, rankPairs, sharedNeighbours, hopGraph, KIND, KIND_NAME,
 } from './graph.js';
 
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -125,9 +125,9 @@ export async function retrievePassages(question, k = 5) {
 }
 
 /** Facts about anything the question names, read from the graph. */
-export async function retrieveGraphFacts(question, k = 6) {
+export async function retrieveGraphFacts(question, k = 6, { hits: given = null, sayWhenEmpty = true } = {}) {
   const g = graph();
-  const hits = mentionedNodes(question, { limit: 4 });
+  const hits = given ?? mentionedNodes(question, { limit: 4 });
   const facts = [];
 
   // Every named entity's edges are read at once rather than one after another.
@@ -194,7 +194,7 @@ export async function retrieveGraphFacts(question, k = 6) {
       });
     }
   }
-  if (!hits.length) {
+  if (!hits.length && sayWhenEmpty) {
     facts.push({
       title: 'No entity matched',
       text: `No compound, disease or gene named in the question was found among the graph's ${g.n.toLocaleString()} entities, `
@@ -208,22 +208,128 @@ export async function retrieveGraphFacts(question, k = 6) {
 
 /** Put both kinds of evidence into one labelled list for the model and the citations panel. */
 export async function buildContext(question, { passages = 5, facts = 6 } = {}) {
+  const hits = mentionedNodes(question, { limit: 4 });
   const [docs, graphFacts] = await Promise.all([
     retrievePassages(question, passages).catch(() => []),
-    retrieveGraphFacts(question, facts).catch(() => []),
+    retrieveGraphFacts(question, facts, { hits }).catch(() => []),
   ]);
+  return label({ docs, graphFacts, hits });
+}
 
+/** Number both kinds of evidence, continuing after any markers already used. */
+function label({ docs, graphFacts, hits = [], after = { D: 0, G: 0 } }) {
   const context = [];
   const sources = [];
   docs.forEach(({ chunk: c, score }, i) => {
-    const marker = `D${i + 1}`;
+    const marker = `D${after.D + i + 1}`;
     context.push({ marker, source: `Document chunk ${c.ordinal + 1}${c.page ? `, page ${c.page}` : ''}`, text: c.text });
-    sources.push({ marker, kind: 'document', doc: c.doc, score, text: c.text, ordinal: c.ordinal, page: c.page });
+    sources.push({ marker, kind: 'document', doc: c.doc, score, text: c.text, ordinal: c.ordinal, page: c.page, id: c.id });
   });
   graphFacts.forEach((f, i) => {
-    const marker = `G${i + 1}`;
+    const marker = `G${after.G + i + 1}`;
     context.push({ marker, source: f.title, text: f.text });
     sources.push({ marker, kind: 'graph', title: f.title, text: f.text, node: f.node });
   });
-  return { context, sources };
+  return { context, sources, hits };
+}
+
+/* ---------- the second pass ---------- */
+
+const RELATIONAL = /\b(between|share[sd]?|common|connect(ed|s|ion)?|path|link(ed|s)?|relat(ed|ion|ionship)s?|compare|versus|vs\.?|similar|differ|both|hops?|indirect|neighbou?r(hood|s)?|network)\b/i;
+const MISSING = /\b(not (found|covered|included|provided|present|mentioned)|no (information|evidence|data)|does not (cover|include|mention|say)|missing|unclear|cannot (tell|say|determine))\b/i;
+
+/**
+ * More evidence for a final answer, read in the light of the first draft, or
+ * null when the first answer already had what it needed.
+ *
+ * The first call sees only what the question names. Its draft often names
+ * more: the drugs in a ranking, a gene it leaned on, a disease it compared
+ * with. Those, and how the named entities connect to each other, are what a
+ * second call needs to answer properly, so they are fetched only when one of
+ * these holds:
+ *  - the draft names entities the evidence never mentioned;
+ *  - the question asks how two or more things relate;
+ *  - the question asks about a neighbourhood beyond direct links;
+ *  - documents exist and the draft says the evidence was missing something.
+ */
+export async function refineContext(question, draft, first) {
+  const known = new Set(first.hits.map((h) => h.index));
+  // Entities the draft names that the evidence never mentioned are claims
+  // without support; those are worth reading up. One already in the evidence
+  // text (a disease in a ranking, say) is covered and does not count.
+  const evidence = first.context.map((c) => c.text).join(' ').toLowerCase();
+  const drafted = mentionedNodes(draft, { limit: 8 })
+    .filter((n) => !known.has(n.index) && !evidence.includes(n.name.toLowerCase()))
+    .slice(0, 3);
+  const named = [...first.hits, ...drafted];
+  const relational = RELATIONAL.test(question);
+  const gaps = MISSING.test(draft);
+  const used = {
+    D: first.sources.filter((s) => s.kind === 'document').length,
+    G: first.sources.filter((s) => s.kind === 'graph').length,
+  };
+  const reasons = [];
+  const extra = [];
+
+  if (drafted.length) {
+    reasons.push(`the draft named ${drafted.map((n) => n.name).join(', ')}`);
+    extra.push(...await retrieveGraphFacts(question, 3, { hits: drafted, sayWhenEmpty: false }).catch(() => []));
+  }
+
+  // How the named entities connect: shared neighbours and, for a drug and a
+  // disease, the model's score for the pair.
+  if ((relational || drafted.length) && named.length >= 2) {
+    const pairs = [];
+    for (let a = 0; a < named.length && pairs.length < 3; a++) {
+      for (let b = a + 1; b < named.length && pairs.length < 3; b++) pairs.push([named[a], named[b]]);
+    }
+    const shared = await Promise.all(pairs.map(([a, b]) => sharedNeighbours(a.index, b.index, 10).catch(() => null)));
+    pairs.forEach(([a, b], k) => {
+      const s = shared[k];
+      if (!s) return;
+      const pair = a.kindId === KIND.COMPOUND && b.kindId === KIND.DISEASE ? [a, b]
+        : b.kindId === KIND.COMPOUND && a.kindId === KIND.DISEASE ? [b, a] : null;
+      const p = pair ? probability(pair[0].index, pair[1].index) : null;
+      extra.push({
+        title: `${a.name} and ${b.name}`,
+        text: (s.total
+          ? `${a.name} and ${b.name} share ${s.total.toLocaleString()} neighbours in the graph; the most central are `
+            + s.shared.map((x) => `${x.node.name} (${x.node.kind.toLowerCase()})`).join(', ') + '.'
+          : `${a.name} and ${b.name} share no direct neighbours in the graph.`)
+          + (p != null ? ` The model scores ${pair[0].name} for ${pair[1].name} at ${p.toFixed(3)}; Hetionet ${isKnown(pair[0].index, pair[1].index) ? 'already records' : 'does not record'} a treats edge.` : ''),
+        node: a,
+      });
+    });
+    if (pairs.length) reasons.push('the question asks how they connect');
+  }
+
+  // Beyond direct links: what lies two hops out from the main entity.
+  if (relational && first.hits.length) {
+    const centre = first.hits[0];
+    const d = await hopGraph(centre.index, { hops: 2, limit: 12 }).catch(() => null);
+    if (d) {
+      const outer = d.nodes.filter((n) => n.hop === 2);
+      const byKind = (k) => outer.filter((n) => n.kind === k).slice(0, 6).map((n) => n.name);
+      extra.push({
+        title: `Two hops from ${centre.name}`,
+        text: `A sample of what lies two hops from ${centre.name}, reached through its most central direct neighbours (not a complete list). `
+          + [['Compound', 'compounds'], ['Disease', 'diseases'], ['Gene', 'genes']]
+            .map(([k, l]) => byKind(k).length ? `Among them, ${l}: ${byKind(k).join(', ')}.` : '').filter(Boolean).join(' '),
+        node: centre,
+      });
+      reasons.push('it asks past direct links');
+    }
+  }
+
+  // Documents the first pass did not reach, searched with the draft's wording.
+  let docs = [];
+  if (gaps && used.D > 0) {
+    const seen = new Set(first.sources.filter((s) => s.kind === 'document').map((s) => s.id));
+    docs = (await retrievePassages(`${question}\n${draft.slice(0, 600)}`, 6).catch(() => []))
+      .filter((d) => !seen.has(d.chunk.id)).slice(0, 3);
+    if (docs.length) reasons.push('the draft found a gap the documents may fill');
+  }
+
+  if (!extra.length && !docs.length) return null;
+  return { ...label({ docs, graphFacts: extra.slice(0, 5), after: used }), reasons };
 }

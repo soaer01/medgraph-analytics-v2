@@ -265,11 +265,136 @@ export async function egoLinks(ego, { budget = 24 } = {}) {
         source: other.incoming ? other.other : from,
         target: other.incoming ? from : other.other,
         metaedge: other.metaedge,
+        cross: true,
       });
     }
   }
 
   return { ...ego, edges: [...ego.edges, ...extra], linksBetweenNeighbours: extra.length };
+}
+
+/**
+ * A neighbourhood that reaches past the first ring: up to three hops out,
+ * showing only the kinds asked for.
+ *
+ * Hop one is a page of the centre's neighbours ranked by centrality, exactly as
+ * before, so paging still walks the whole first ring. Each further hop grows
+ * from the most central entities of the ring before it, a few children each,
+ * so a hub does not swamp the picture and a three-hop view stays readable.
+ *
+ * Filtering by kind keeps the path intact. Asking for diseases two hops from
+ * a drug usually goes drug -> gene -> disease; the genes are walked through
+ * but not drawn, and the disease is joined back to the drawn entity it came
+ * from with an indirect line that names what it passed through.
+ */
+export async function hopGraph(centre, { hops = 1, kinds = null, limit = 35, offset = 0 } = {}) {
+  const g = graph();
+  const kindOf = (i) => (i < g.n ? g.kind[i] : KIND_NAME.indexOf(node(i)?.kind));
+  const wanted = (i) => !kinds || kinds.includes(kindOf(i));
+  const rankDesc = (a, b) => pagerankOf(b.other) - pagerankOf(a.other);
+
+  const meta = new Map([[centre, { hop: 0, parent: null, via: null, metaedge: null, incoming: false }]]);
+  const lists = new Map();
+  const read = async (i) => { if (!lists.has(i)) lists.set(i, await neighbours(i)); return lists.get(i); };
+
+  // Hop one: a page of the ranking. At one hop only wanted kinds are useful;
+  // further out, every kind can be a step on the way to one that is wanted.
+  const first = (await read(centre)).filter((e) => e.other !== centre);
+  // Direct links of a wanted kind come first, so "diseases, two hops" still
+  // opens with the diseases this entity touches itself.
+  const firstPool = (hops === 1 ? first.filter((e) => wanted(e.other)) : first).slice()
+    .sort((a, b) => (wanted(b.other) - wanted(a.other)) || rankDesc(a, b));
+  const start = Math.max(0, Math.min(offset, Math.max(0, firstPool.length - 1)));
+  const ring1 = firstPool.slice(start, start + limit);
+  for (const e of ring1) meta.set(e.other, { hop: 1, parent: centre, metaedge: e.metaedge, incoming: e.incoming });
+
+  // Further hops: grow from the most central entities of the previous ring.
+  let ring = ring1.map((e) => e.other);
+  const budget = { 2: Math.round(limit * 1.1), 3: Math.round(limit * 0.9) };
+  for (let h = 2; h <= hops; h++) {
+    const parents = ring.slice().sort((a, b) => pagerankOf(b) - pagerankOf(a)).slice(0, 12);
+    const childLists = await Promise.all(parents.map((p) => read(p).catch(() => [])));
+    const perParent = Math.max(2, Math.ceil(budget[h] / Math.max(1, parents.length)));
+    const next = [];
+    parents.forEach((p, k) => {
+      const last = h === hops;
+      const pool = childLists[k]
+        .filter((e) => !meta.has(e.other) && (!last || wanted(e.other)))
+        .sort((a, b) => (wanted(b.other) - wanted(a.other)) || rankDesc(a, b));
+      for (const e of pool.slice(0, perParent)) {
+        if (meta.has(e.other) || next.length >= budget[h]) continue;
+        meta.set(e.other, { hop: h, parent: p, metaedge: e.metaedge, incoming: e.incoming });
+        next.push(e.other);
+      }
+    });
+    ring = next;
+  }
+
+  // Which entities are drawn, and for a hidden one, the drawn entity it hangs from.
+  const shown = (i) => i === centre || wanted(i);
+  const anchorOf = (i) => {
+    const through = [];
+    let p = meta.get(i).parent;
+    while (p != null && !shown(p)) { through.push(p); p = meta.get(p).parent; }
+    return { anchor: p, through };
+  };
+
+  const ids = [...meta.keys()].filter(shown);
+  const visible = new Set(ids);
+  const edges = [];
+  const seen = new Set();
+  const key = (a, b) => `${Math.min(a, b)}:${Math.max(a, b)}`;
+
+  for (const i of ids) {
+    if (i === centre) continue;
+    const m = meta.get(i);
+    if (shown(m.parent)) {
+      seen.add(key(i, m.parent));
+      edges.push({ source: m.incoming ? i : m.parent, target: m.incoming ? m.parent : i, metaedge: m.metaedge, hop: m.hop });
+    } else {
+      const { anchor, through } = anchorOf(i);
+      if (anchor == null || seen.has(key(i, anchor))) continue;
+      seen.add(key(i, anchor));
+      edges.push({ source: anchor, target: i, metaedge: null, hop: m.hop, indirect: true, via: through.map((t) => node(t)?.name).filter(Boolean) });
+    }
+  }
+  // Direct relationships among the drawn entities, from adjacency already read.
+  // Only between neighbouring rings, and only the most central, or a three-hop
+  // view becomes a hairball of six hundred lines that says nothing.
+  const cross = [];
+  for (const [from, list] of lists) {
+    if (!visible.has(from)) continue;
+    for (const e of list) {
+      if (!visible.has(e.other) || e.other === from || seen.has(key(from, e.other))) continue;
+      const hf = meta.get(from).hop, ho = meta.get(e.other).hop;
+      if (Math.abs(hf - ho) > 1) continue;
+      seen.add(key(from, e.other));
+      cross.push({ source: e.incoming ? e.other : from, target: e.incoming ? from : e.other, metaedge: e.metaedge, hop: Math.max(hf, ho), cross: true,
+        weight: pagerankOf(from) + pagerankOf(e.other) });
+    }
+  }
+  cross.sort((a, b) => b.weight - a.weight);
+  edges.push(...cross.slice(0, Math.round(ids.length * 1.2)));
+
+  const perHop = [0, 0, 0, 0];
+  for (const i of ids) perHop[meta.get(i).hop]++;
+  const nodes = ids.map((i) => {
+    const m = meta.get(i);
+    return { ...node(i), hop: m.hop, parent: m.parent, ...(i !== centre && !shown(m.parent) ? { via: anchorOf(i).through.map((t) => node(t)?.name) } : {}) };
+  }).filter((n) => n.name);
+
+  return {
+    nodes, edges, centre, hops, perHop,
+    picked: ring1, ids: visible,
+    linksBetweenNeighbours: edges.filter((e) => e.cross).length,
+    offset: start,
+    rank: { from: start + 1, to: start + ring1.length },
+    more: start + ring1.length < firstPool.length,
+    total: firstPool.length,
+    // For hop one with a filter, the ranking was already filtered; further out
+    // the first ring holds every kind, so say how many of it are drawn.
+    firstRingShown: ring1.filter((e) => wanted(e.other)).length,
+  };
 }
 
 /** What two nodes have in common. Used to explain a prediction. */

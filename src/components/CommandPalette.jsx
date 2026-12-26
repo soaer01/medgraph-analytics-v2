@@ -14,7 +14,7 @@ const PLACES = [
   { to: '/', title: 'Overview', note: 'The leading candidates, with the threshold marked', Mark: Readout, words: 'home dashboard readout start' },
   { to: '/predictions', title: 'Repurposing', note: 'Every pair, filtered and ranked', Mark: Rank, words: 'candidates scores ranking predictions filter' },
   { to: '/explorer', title: 'Graph explorer', note: 'Any entity and what it connects to', Mark: Lattice, words: 'network neighbours node search graph' },
-  { to: '/documents', title: 'Documents', note: 'Add papers to answer questions from', Mark: Page, words: 'upload pdf papers files library' },
+  { to: '/ask', title: 'Documents', note: 'Add papers beside the conversation on Ask', Mark: Page, words: 'upload pdf papers files library' },
   { to: '/ask', title: 'Ask', note: 'Questions answered from your documents and the graph', Mark: Query, words: 'chat question rag answer' },
   { to: '/guide', title: 'Guide', note: 'What this does and how to work through it', Mark: GuideMark, words: 'help how tour start use cases' },
   { to: '/methods', title: 'Methods', note: 'The data, the model and its limits', Mark: Flask, words: 'model limits data about settings key' },

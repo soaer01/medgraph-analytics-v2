@@ -27,7 +27,7 @@ Two files ship with the app, and each has a button next to the thing it is for, 
 | File | Where | What it shows |
 |---|---|---|
 | `public/samples/relationships.csv` | Add to the graph | Twelve relationships across all four types, some landing on entities the graph already has |
-| `public/samples/reading-note.md` | Documents | A short note on repurposing metformin, enough to ask questions against |
+| `public/samples/reading-note.md` | Ask | A short note on repurposing metformin, enough to ask questions against |
 
 ## What it does
 
@@ -35,10 +35,9 @@ Two files ship with the app, and each has a button next to the thing it is for, 
 |---|---|
 | **Overview** | The highest-scoring drug–disease pairs the graph does not already record, on a shared 0–1 scale with the decision threshold marked. |
 | **Repurposing** | Every pair, filterable by drug or disease, with a score histogram. Open any pair to see the genes it shares with the disease — the evidence behind the score. |
-| **Graph explorer** | Any of the 22,634 entities, its neighbourhood drawn flat or in three dimensions, its centrality measures, and the model's top scores for it. |
+| **Graph explorer** | Any of the 22,634 entities and its neighbourhood out to one, two or three hops, drawn flat or as shells in three dimensions. Toggle drugs, diseases and genes; entities reached through hidden ones keep a dashed line. |
 | **Add to the graph** | Pull entities and relationships from the Open Targets Platform into the network, after reading what each one brings. |
-| **Documents** | Add papers or notes. Their text is split, embedded and kept in your browser. |
-| **Ask** | A question is answered from retrieved passages *and* facts read out of the graph, with a marker on every claim so you can check it. |
+| **Ask** | Questions answered from facts read out of the graph *and* passages from documents you drop beside the conversation, with a marker on every claim that opens its source. When a first answer leans on entities the evidence never covered, or the question asks how things connect, more evidence is read and a second call writes the final answer. |
 | **Methods** | The data, the model's scores with cross-validation, what it cannot tell you, and how the app runs. |
 
 ## Why v2 is faster than v1
