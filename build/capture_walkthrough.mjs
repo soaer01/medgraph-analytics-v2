@@ -70,6 +70,8 @@ const SCENES = [
     name: 'overview',
     async run(d) {
       await d.open('/');
+      await d.say('A network behind every page', 'Compounds, genes and diseases drift in depth behind the content. Every few seconds a drug sends a pulse through its genes to a disease it was never linked to, and a dashed candidate link draws in, labelled with one of the model\'s real top candidates.');
+      await d.wait(7400);
       await d.say('Reading one candidate', 'The overview opens on a single drug and disease pair, read out in full rather than buried in a table.');
       await d.wait(3200);
       await d.say('Stepping through the shortlist', 'The arrows move through the top twelve. Watch the dial: two pairs can score almost the same and rest on very different evidence.');
@@ -118,16 +120,26 @@ const SCENES = [
       await d.clickText('a', 'Graph explorer');
       await d.wait(3200);
       await d.say('Turning it in three dimensions', 'A flat drawing stacks unrelated entities on top of each other. Dragging turns the layout, so a crossing stops looking like a connection.');
-      await d.drag('canvas', 230, -70);
+      await d.drag('.net3d canvas', 230, -70);
       await d.wait(900);
-      await d.drag('canvas', -150, 90);
+      await d.drag('.net3d canvas', -150, 90);
       await d.wait(1600);
       await d.say('Zooming in', 'The wheel zooms the graph alone. The page behind it stays put.');
-      await d.wheel('canvas', -360);
+      await d.wheel('.net3d canvas', -360);
       await d.wait(1800);
-      await d.say('Showing more neighbours', 'An entity can have hundreds of edges. The selector decides how many are drawn, ranked by centrality, and the pager walks through the rest.');
-      await d.select('[aria-label="Neighbours shown"]', '60');
-      await d.wait(3000);
+      await d.say('Reaching further out', 'Reach sets how far the neighbourhood goes. At two hops the entities settle into shells: one hop on the inner ring, two on the outer, so distance from the centre means something.');
+      await d.clickText('button', '2 hops');
+      await d.wait(3400);
+      await d.say('Showing one kind at a time', 'Each kind has its own switch. With genes off, a disease reached through a gene still appears, joined by a dashed line that names the gene it went through.');
+      await d.clickText('button.kind-toggle', 'Genes');
+      await d.wait(3600);
+      await d.say('The path home', 'Hovering an entity lights the route it takes back to the centre, link by link.');
+      await d.hoverCanvasNode();
+      await d.wait(2600);
+      await d.clickText('button.kind-toggle', 'Genes');
+      await d.wait(1200);
+      await d.clickText('button', '1 hop');
+      await d.wait(2200);
       await d.say('Following a connection', 'Clicking any entity opens it, and the neighbourhood re-forms around the new centre.');
       await d.clickCanvasNode();
       await d.wait(3400);
@@ -157,21 +169,23 @@ const SCENES = [
   {
     name: 'ask',
     async run(d) {
-      await d.say('Your own reading', 'Papers and notes are split and embedded in this browser. A sample note is there so the flow can be tried without finding a file first.');
-      await d.clickText('a', 'Documents');
+      await d.say('Documents sit beside the questions', 'Ask keeps your papers and notes in a panel next to the conversation. A sample note is there so the flow can be tried without finding a file first.');
+      await d.clickText('a', 'Ask and documents');
       await d.wait(1800);
       await d.clickText('button', 'Try a sample note');
-      await d.wait(3600);
+      await d.wait(4200);
       await d.say('Asking across both at once', 'A question is answered from your documents and from the graph together.');
-      await d.clickText('a', 'Ask');
-      await d.wait(1800);
-      await d.type('input[placeholder="Ask about a drug, a disease, or your documents"]', 'Is metformin being looked at for anything beyond diabetes?');
+      await d.type('#ask-input', 'How are metformin and polycystic ovary syndrome connected?');
       await d.wait(900);
       await d.click('button[type="submit"]');
-      await d.say('Every claim carries a marker', 'Each statement is tagged back to the passage or graph fact it came from, so an answer can be checked line by line.');
+      await d.wait(3200);
+      await d.say('A second pass when it is needed', 'A question about how two things connect gets more evidence: what they share in the graph and the model\'s score for the pair. A second call then writes the final answer from all of it.');
       await d.wait(9000);
-      await d.scroll(360);
-      await d.wait(3000);
+      await d.say('Every claim carries a marker', 'Each marker is a button. Clicking one opens the evidence it points at and highlights that entry.');
+      await d.click('.turn button.cite');
+      await d.wait(3200);
+      await d.clickText('button', 'Show the first answer');
+      await d.wait(2600);
     },
   },
   {
@@ -185,6 +199,9 @@ const SCENES = [
       await d.wait(3400);
       await d.scroll(520);
       await d.wait(2600);
+      await d.say('The network, in the dark', 'Back on the overview, the backdrop carries on in the dark theme, turning with each change of page.');
+      await d.clickText('a', 'Overview');
+      await d.wait(6800);
     },
   },
 ];
@@ -311,7 +328,7 @@ function makeDriver(page, state) {
     /** Clicks a drawn node that is not the centre, to open a neighbour. */
     async clickCanvasNode() {
       const hit = await page.evaluate(() => {
-        const c = document.querySelector('canvas');
+        const c = document.querySelector('.net3d canvas');
         if (!c) return null;
         const r = c.getBoundingClientRect();
         // The layout spreads around the middle; a point out on the ring is a neighbour.
@@ -322,7 +339,7 @@ function makeDriver(page, state) {
       for (const [fx, fy] of [[0.70, 0.40], [0.66, 0.58], [0.34, 0.42], [0.50, 0.26], [0.74, 0.62],
                               [0.28, 0.62], [0.58, 0.72], [0.42, 0.30], [0.80, 0.50], [0.20, 0.44]]) {
         const p = await page.evaluate((a, b2) => {
-          const r = document.querySelector('canvas').getBoundingClientRect();
+          const r = document.querySelector('.net3d canvas').getBoundingClientRect();
           return { x: r.left + r.width * a, y: r.top + r.height * b2 };
         }, fx, fy);
         await glide(p.x, p.y);
@@ -336,6 +353,18 @@ function makeDriver(page, state) {
         if (over) { await page.mouse.down(); await sleep(70); await page.mouse.up(); await sleep(300); return; }
       }
       throw new Error('No neighbour under the pointer');
+    },
+    /** Hovers across the 3D view until a tooltip shows, and stays there. */
+    async hoverCanvasNode() {
+      for (const [fx, fy] of [[0.62, 0.38], [0.36, 0.40], [0.70, 0.60], [0.30, 0.62], [0.50, 0.24], [0.80, 0.46], [0.22, 0.48], [0.56, 0.74]]) {
+        const p = await page.evaluate((a, b2) => {
+          const r = document.querySelector('.net3d canvas').getBoundingClientRect();
+          return { x: r.left + r.width * a, y: r.top + r.height * b2 };
+        }, fx, fy);
+        await glide(p.x, p.y);
+        await sleep(380);
+        if (await page.evaluate(() => !!document.querySelector('.net3d-tip'))) return;
+      }
     },
     async scroll(dy) {
       for (let i = 0; i < 8; i++) {

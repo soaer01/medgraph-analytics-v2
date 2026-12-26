@@ -191,7 +191,7 @@ h1 { font-size: 27px; line-height: 1.2; }
 h2 { font-size: 19px; }
 h3 { font-size: 15.5px; }
 p { margin: 0 0 .7em; max-width: 72ch; }
-a { color: var(--primary); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a { color: var(--primary); text-decoration: none; }
 code, .mono, .num { font-family: var(--mono); font-size: .92em; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 2px; }
@@ -332,8 +332,8 @@ label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4
   font-family: var(--serif); font-size: 25px; line-height: 1.22;
   margin: 0 0 14px; max-width: none;
 }
-.candidate-pair a { color: var(--ink); text-decoration-color: var(--rule-strong); }
-.candidate-pair a:hover { color: var(--primary-ink); text-decoration-color: currentColor; }
+.candidate-pair a { color: var(--ink); font-weight: inherit; }
+.candidate-pair a:hover, .candidate-pair a:focus-visible { color: var(--primary-ink); }
 .candidate-pair .joiner { color: var(--faint); font-family: var(--sans); font-size: 17px; padding: 0 2px; }
 
 .facts { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 16px; }
@@ -475,6 +475,8 @@ label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4
 
 @media (max-width: 760px) {
   .candidate-body { flex-direction: column; align-items: flex-start; gap: 18px; }
+  /* Stacked, the dial no longer has its text beside it, so it takes the middle. */
+  .candidate-body > .dial { align-self: center; }
   .candidate-pair { font-size: 21px; }
   .facts > div { border-right: 0; padding-right: 0; margin: 0 22px 10px 0; }
 }
@@ -677,8 +679,7 @@ kbd {
 .btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.quiet:hover { color: var(--primary-ink); border-color: var(--rule); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.link-btn { border: 0; background: none; padding: 0; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--primary) 40%, transparent); }
-.link-btn:hover { text-decoration-color: currentColor; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; }
 
 .ask-layout { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
 .ask-side { position: sticky; top: 18px; }
@@ -793,13 +794,34 @@ button.cite:focus-visible { outline: 2px solid var(--primary); outline-offset: 1
 }
 .shell { position: relative; z-index: 1; }
 @media print { .backdrop { display: none; } }
-/* Surfaces let the backdrop show through as soft depth. The text keeps a
-   near-solid ground: 88% of the surface colour, blurred, so contrast holds. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card, .turn, .library, .ask-start, .route, .rail, .composer {
-    background-color: color-mix(in srgb, var(--surface) 88%, transparent);
-    -webkit-backdrop-filter: blur(3px) saturate(1.1);
-            backdrop-filter: blur(3px) saturate(1.1);
-  }
-  .rail { background-color: color-mix(in srgb, var(--surface) 92%, transparent); }
+/* Surfaces let the backdrop show through as depth. No blur: re-blurring every
+   card on every frame of a moving backdrop made dragging the 3D graph stall,
+   while a plain 90% surface costs nothing and keeps text contrast. */
+.card, .turn, .library, .ask-start, .route, .composer { background-color: color-mix(in srgb, var(--surface) 90%, transparent); }
+.rail { background-color: color-mix(in srgb, var(--surface) 93%, transparent); }
+
+/* ---------- links: no underlines ----------
+   A link is told apart at rest by the instrument colour and a heavier weight,
+   which holds for colour-blind readers too. On hover or keyboard focus a
+   highlighter wash sweeps across it, the way a reader marks a passage before
+   following it. Buttons, nav items and the route cards keep their own looks. */
+.main a:not(.btn):not(.route):not(.row), .drawer a:not(.btn), .link-btn {
+  font-weight: 500;
+  border-radius: 2px;
+  padding: 0 3px; margin: 0 -3px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background-image: linear-gradient(var(--primary-wash), var(--primary-wash));
+  background-repeat: no-repeat; background-position: 0 0; background-size: 0% 100%;
+  transition: background-size .28s var(--ease), color var(--quick);
+}
+.main a:not(.btn):not(.route):not(.row):hover, .main a:not(.btn):not(.route):not(.row):focus-visible,
+.drawer a:not(.btn):hover, .drawer a:not(.btn):focus-visible,
+.link-btn:hover, .link-btn:focus-visible {
+  background-size: 100% 100%; color: var(--primary-ink);
+}
+.main a:not(.btn):not(.route):not(.row):focus-visible, .link-btn:focus-visible { outline-offset: 1px; }
+/* The pair's names are already marked as entities by their symbols; they keep the heading's weight. */
+.candidate-pair a { font-weight: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .main a, .drawer a, .link-btn { transition: none; }
 }
