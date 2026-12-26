@@ -180,7 +180,8 @@ const SCENES = [
       await d.click('button[type="submit"]');
       await d.wait(3200);
       await d.say('A second pass when it is needed', 'A question about how two things connect gets more evidence: what they share in the graph and the model\'s score for the pair. A second call then writes the final answer from all of it.');
-      await d.wait(9000);
+      await d.waitForText('button', 'Show the first answer', 30000);
+      await d.wait(2000);
       await d.say('Every claim carries a marker', 'Each marker is a button. Clicking one opens the evidence it points at and highlights that entry.');
       await d.click('.turn button.cite');
       await d.wait(3200);
@@ -239,6 +240,16 @@ function makeDriver(page, state) {
       process.stdout.write(`  ${(now() / 1000).toFixed(1)}s  ${title}\n`);
     },
     wait: (ms) => sleep(ms),
+    /** Waits until an element with this text exists, for steps whose length the network decides. */
+    async waitForText(tag, text, limit = 20000) {
+      const until = Date.now() + limit;
+      while (Date.now() < until) {
+        const found = await page.evaluate((t, needle) => [...document.querySelectorAll(t)]
+          .some((e) => e.textContent.toLowerCase().includes(needle.toLowerCase())), tag, text);
+        if (found) return;
+        await sleep(400);
+      }
+    },
     async open(path) {
       await page.goto(BASE + path, { waitUntil: 'networkidle2' });
       await page.evaluate(CURSOR);
@@ -406,7 +417,7 @@ const main = async () => {
   await sleep(1800);
 
   state.t0 = Date.now();
-  await client.send('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
+  await client.send('Page.startScreencast', { format: 'jpeg', quality: 74, maxWidth: W, maxHeight: H, everyNthFrame: 2 });
 
   const d = makeDriver(page, state);
   for (const scene of SCENES) {

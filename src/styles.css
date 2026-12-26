@@ -474,11 +474,15 @@ label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4
 }
 
 @media (max-width: 760px) {
-  .candidate-body { flex-direction: column; align-items: flex-start; gap: 18px; }
-  /* Stacked, the dial no longer has its text beside it, so it takes the middle. */
-  .candidate-body > .dial { align-self: center; }
-  .candidate-pair { font-size: 21px; }
-  .facts > div { border-right: 0; padding-right: 0; margin: 0 22px 10px 0; }
+  /* Stacked, the dial no longer has its text beside it, so the dial and its
+     reading share one centre line instead of the text hanging off the left. */
+  .candidate-body { flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .candidate-read { width: 100%; }
+  .candidate-pair { font-size: 21px; justify-content: center; }
+  .facts { justify-content: center; }
+  .facts > div { border-right: 0; padding-right: 0; margin: 0 11px 10px; }
+  .facts > div:last-child { margin: 0 11px 10px; }
+  .candidate-read > .row { justify-content: center; flex-wrap: wrap; }
 }
 
 @media (max-width: 860px) {
